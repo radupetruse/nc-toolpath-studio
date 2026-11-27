@@ -22,14 +22,9 @@ authors:
   - family-names: Petruse
     given-names: Radu Emanuil
     affiliation: "Lucian Blaga University of Sibiu, Faculty of Engineering"
-  - family-names: Brănescu
-    given-names: Andrei Horia
-    affiliation: "Lucian Blaga University of Sibiu, Faculty of Engineering"
-  - family-names: Precup
-    given-names: Ștefan Alexandru
-    affiliation: "Lucian Blaga University of Sibiu, Faculty of Engineering"
-repository-code: "https://github.com/GITHUB-USERNAME/nc-toolpath-studio"
-url: "https://GITHUB-USERNAME.github.io/nc-toolpath-studio/"
+
+repository-code: "https://github.com/radupetruse/nc-toolpath-studio"
+url: "https://radupetruse.github.io/nc-toolpath-studio/"
 # When the article is published, add it here so GitHub's "Cite this repository"
 # button points to the paper:
 # preferred-citation:
@@ -38,10 +33,3 @@ url: "https://GITHUB-USERNAME.github.io/nc-toolpath-studio/"
 #   authors:
 #     - family-names: Petruse
 #       given-names: Radu Emanuil
-#     - family-names: Brănescu
-#       given-names: Andrei Horia
-#     - family-names: Precup
-#       given-names: Ștefan Alexandru
-#   journal: "Acta Universitatis Cibiniensis - Technical Series"
-#   year: 2026
-#   doi: "10.2478/aucts-20XX-00XX"
