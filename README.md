@@ -4,7 +4,7 @@
 
 NC Toolpath Studio is a browser-based tool for reading postprocessed NC programs. It shows the toolpath coloured by feed rate, spindle speed and derived parameters, and reports where the nominal machining time is spent. It reads programs from several postprocessors and controllers into one common, source-traceable representation, so you can compare them side by side.
 
-**Live app:** https://GITHUB-USERNAME.github.io/nc-toolpath-studio/
+**Live app:** https://radupetruse.github.io/nc-toolpath-studio/
 
 ## Features
 
@@ -61,7 +61,7 @@ python tools/nc_reference_interpreter.py examples/catia_v5_case_study
 
 NC Toolpath Studio is free to use, modify and share under the MIT License. **If you use it, or results obtained with it, in a publication, thesis, report or presentation, please cite it.** GitHub's *Cite this repository* button gives the reference in APA and BibTeX format.
 
-> Petruse, R.E., Brănescu, A.H., Precup, Ș.A. (2026). *NC Toolpath Studio* (Version 1.0 Beta) [Computer software]. Lucian Blaga University of Sibiu. https://github.com/GITHUB-USERNAME/nc-toolpath-studio
+> Petruse, R.E. (2026). *NC Toolpath Studio* (Version 1.0 Beta) [Computer software]. Lucian Blaga University of Sibiu. https://github.com/radupetruse/nc-toolpath-studio
 
 Article: *[to be added on publication]*
 
