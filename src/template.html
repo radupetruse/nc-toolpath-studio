@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NC Toolpath Studio v1.0 Beta</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work tool for CNC programmers and researchers: dense, exact, quiet
+   IDEA the backplot screen of a CNC control / CAM verifier, NC listing on the left, machine table on the right
+   PICTURE the live 3D toolpath, coloured by feed / spindle / chip load, filling the central pane
+   COLOUR graphite machine-console ground (fixed, both themes), white ink, cobalt selection, turbo scale for values
+   TYPE Space Grotesk 600 for headings + Inter for UI + JetBrains Mono for the NC listing
+   LAYOUT laptop: listing | backplot | analysis rail; 720px: backplot over listing+rail; phone: backplot, listing, rail */
+:root{color-scheme:dark;--bg:#0d1015;--panel:#141920;--panel2:#1a2029;--line:#27303c;--ink:#e9edf2;--mut:#97a3b3;--acc:#4d7cff;--acc2:#a9bdff;--vp:#090c10;--warn:#ffb86b;--bad:#ff6b7d}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,system-ui,sans-serif;display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden}
+button,select,input{font:inherit;color:inherit}
+button{background:var(--panel2);border:1px solid var(--line);border-radius:7px;min-height:34px;padding:0 12px;cursor:pointer}
+button:hover{border-color:#3b4656;background:#202733}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+button.pri:hover{background:#3d6af0}
+button.on{background:#20305a;border-color:#3e5fc4;color:#dbe4ff}
+button:disabled{opacity:.4;cursor:default}
+select{background:var(--panel2);border:1px solid var(--line);border-radius:7px;min-height:34px;padding:0 8px}
+input[type=number],input[type=text]{background:#0f1319;border:1px solid var(--line);border-radius:6px;min-height:32px;padding:0 8px;font-size:14px;width:100%}
+label{color:var(--mut)}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 14px;border-bottom:1px solid var(--line);background:var(--panel)}
+.brand{font:600 18px/1.1 'Space Grotesk',Inter,sans-serif;letter-spacing:-.01em;margin-right:8px;white-space:nowrap}
+.brand small{display:block;font:500 12px Inter,sans-serif;color:var(--mut);letter-spacing:0;margin-top:2px;max-width:260px;overflow:hidden;text-overflow:ellipsis}
+.grow{flex:1}
+.grp{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.grp label{font-size:13px}
+.work{display:grid;grid-template-columns:minmax(320px,33%) minmax(0,1fr) 340px;min-height:0}
+.ed{display:grid;grid-template-rows:minmax(0,1fr) auto;border-right:1px solid var(--line);min-height:0;background:#0f1318}
+.edbody{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);min-height:0;overflow:hidden}
+.gut{position:relative;overflow:hidden;background:#0c0f13;border-right:1px solid var(--line);color:#5c6878;font:13px/20px 'JetBrains Mono',monospace;text-align:right;user-select:none;cursor:pointer}
+.gut .in{position:absolute;left:0;right:0;top:6px;padding:0 8px 0 10px}
+.gut .in div{height:20px}
+.gut .in .cur{color:var(--ink)}
+.code{position:relative;overflow:hidden}
+.bands,.hl{position:absolute;left:0;right:0;top:6px;pointer-events:none}
+.bands div{position:absolute;left:0;right:0;height:20px}
+.bands .sel{background:rgba(77,124,255,.10)}
+.bands .cur{background:rgba(77,124,255,.22);box-shadow:inset 3px 0 0 var(--acc)}
+.bands .play{background:rgba(255,255,255,.08);box-shadow:inset 3px 0 0 #fff}
+.hl{left:12px;white-space:pre;font:13px/20px 'JetBrains Mono',monospace;font-variant-ligatures:none;tab-size:4;color:#cfd6df}
+.hl div{height:20px}
+textarea#code{position:absolute;inset:0;width:100%;height:100%;margin:0;border:0;resize:none;background:transparent;color:transparent;caret-color:#fff;padding:6px 12px;font:13px/20px 'JetBrains Mono',monospace;font-variant-ligatures:none;tab-size:4;white-space:pre;overflow:auto;outline:none}
+textarea#code::selection{background:rgba(77,124,255,.38);color:transparent}
+.t-g{color:#86a8ff}.t-m{color:#ff9d76}.t-f{color:#ffd866}.t-s{color:#ff86c8}.t-t{color:#7fe0a0}.t-n{color:#5c6878}.t-a{color:#eef2f6}.t-r{color:#c3a6ff}.t-q{color:#7fd6e0}.t-o{color:#b8c2cf}.t-c{color:#6f8a7e;font-style:italic}.t-str{color:#9fd79f}
+.edfoot{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:6px 12px;border-top:1px solid var(--line);color:var(--mut);font-size:13px;white-space:nowrap;overflow:hidden}
+.vp{position:relative;background:radial-gradient(120% 90% at 50% 40%,#111722 0%,var(--vp) 70%);min-height:0;overflow:hidden;touch-action:none}
+.vp canvas{position:absolute;inset:0;width:100%;height:100%}
+#gl{cursor:grab}
+#gl.drag{cursor:grabbing}
+.vtop{position:absolute;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;pointer-events:none}
+.vtop .grp{pointer-events:auto;background:rgba(20,25,32,.86);border:1px solid var(--line);border-radius:9px;padding:4px;gap:4px}
+.vtop button{min-height:32px;padding:0 10px;border-color:transparent;background:transparent;font-size:13px}
+.vtop button:hover{background:#232b37}
+.vtop button.on{background:#20305a;border-color:#3e5fc4}
+.tip{position:absolute;pointer-events:none;background:rgba(12,15,20,.95);border:1px solid #344052;border-radius:8px;padding:7px 10px;font-size:13px;max-width:340px;display:none;z-index:3}
+.tip b{font-family:'JetBrains Mono',monospace;font-weight:500;color:#fff;white-space:pre}
+.tip span{display:block;color:var(--mut);margin-top:2px}
+.play{position:absolute;left:10px;right:10px;bottom:10px;display:flex;align-items:center;gap:8px;background:rgba(20,25,32,.9);border:1px solid var(--line);border-radius:10px;padding:6px 10px}
+.play button{min-width:38px;padding:0 8px}
+.play input[type=range]{flex:1;accent-color:var(--acc);height:28px}
+.play .tm{font:13px 'JetBrains Mono',monospace;color:var(--mut);white-space:nowrap}
+.play select{min-height:32px;font-size:13px}
+.hint{position:absolute;right:12px;bottom:66px;color:#5f6b7b;font-size:12.5px;pointer-events:none;text-align:right}
+.side{border-left:1px solid var(--line);background:var(--panel);overflow:auto;min-height:0}
+.card{padding:14px 16px;border-bottom:1px solid var(--line)}
+.card h2{font:600 15px/1.2 'Space Grotesk',Inter,sans-serif;margin:0 0 10px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.card h2 small{font:500 12.5px Inter,sans-serif;color:var(--mut)}
+.big{font:600 34px/1 'Space Grotesk',Inter,sans-serif;letter-spacing:-.02em;white-space:nowrap}
+.kv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;font-size:13.5px;margin-top:10px}
+.kv dt{color:var(--mut)}
+.kv dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.kv dd.w{color:var(--warn)}
+.cbar{height:10px;border-radius:5px;margin:2px 0 4px}
+.cbl{display:flex;justify-content:space-between;color:var(--mut);font-size:12.5px;font-variant-numeric:tabular-nums}
+.lg{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+.lg td{padding:4px 4px;border-bottom:1px solid #1f2630;white-space:nowrap}
+.lg tr{cursor:pointer}
+.lg tr:hover td{background:#1b222c}
+.lg tr.iso td{background:#1d2a4a}
+.lg tr.dim td{opacity:.45}
+.lg .sw{width:14px;height:14px;border-radius:3px;display:inline-block;vertical-align:-2px}
+.lg .sw.dash{background:repeating-linear-gradient(90deg,#8a94a6 0 4px,transparent 4px 7px)!important;border:1px solid #8a94a6}
+.lg .v{text-align:right;font-weight:500}
+.lg .sh{width:38%}
+.lg .sh i{display:block;height:6px;border-radius:3px;background:#3b4658}
+.lg .tt{text-align:right;color:var(--mut)}
+.lg .ed button{min-height:26px;padding:0 7px;font-size:12px}
+.lgwrap{max-height:290px;overflow:auto}
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.form .full{grid-column:1/-1}
+.form label{display:block;font-size:12.5px;margin-bottom:3px}
+.seg{display:flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.seg button{flex:1;border:0;border-radius:0;min-height:32px;font-size:13px;background:transparent}
+.seg button.on{background:#20305a;color:#dbe4ff}
+.scope{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px}
+.scope label{color:var(--ink);display:flex;align-items:center;gap:5px;cursor:pointer}
+.acts{display:flex;gap:8px;margin-top:10px}
+.acts button{flex:1}
+.msg{color:var(--mut);font-size:12.5px;margin-top:8px;min-height:18px}
+.tt2{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+.tt2 th{color:var(--mut);font-weight:500;text-align:left;padding:3px 4px;border-bottom:1px solid var(--line);white-space:nowrap}
+.tt2 td{padding:4px 3px;border-bottom:1px solid #1f2630;white-space:nowrap}
+.tt2 td.num{text-align:right}
+.tt2 input{width:48px;min-height:28px;padding:0 5px;font-size:13px}
+.tt2 .nm{color:var(--mut);font-size:12px;max-width:120px;overflow:hidden;text-overflow:ellipsis;display:block}
+.scroll{overflow-x:auto}
+.warns{list-style:none;margin:0;padding:0;font-size:13px}
+.warns li{padding:6px 0;border-bottom:1px solid #1f2630;cursor:pointer;display:flex;gap:8px;justify-content:space-between}
+.warns li:hover{color:#fff}
+.warns li span{flex:1 1 auto}
+.warns li b{color:var(--warn);font-weight:500;white-space:nowrap;flex:none}
+.warns .ok{color:#7fe0a0;cursor:default}
+.status{display:flex;flex-wrap:wrap;gap:4px 18px;padding:6px 14px;border-top:1px solid var(--line);background:var(--panel);font:13px 'JetBrains Mono',monospace;color:var(--mut)}
+.status b{color:var(--ink);font-weight:500}
+.toast{position:fixed;left:50%;bottom:54px;transform:translateX(-50%);background:#1f2b4d;border:1px solid #3e5fc4;color:#fff;padding:9px 14px;border-radius:9px;font-size:13.5px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:10;max-width:90vw}
+.toast.show{opacity:1}
+.drop{position:fixed;inset:0;background:rgba(13,16,21,.88);display:none;place-items:center;font:600 24px 'Space Grotesk',sans-serif;z-index:20;border:3px dashed var(--acc)}
+.drop.show{display:grid}
+.sample{color:var(--mut);font-size:12.5px}
+@media (prefers-reduced-motion:reduce){.toast{transition:none}}
+@media (max-width:1180px){
+  body{overflow:auto;height:auto;display:block}
+  html{height:auto}
+  .work{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);grid-template-rows:62vh auto}
+  .ed{order:1;border-right:1px solid var(--line)}
+  .vp{order:2}
+  .side{order:3;grid-column:1/-1;border-left:0;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));overflow:visible}
+  .card{border-right:1px solid var(--line)}
+}
+@media (max-width:760px){
+  .work{grid-template-columns:minmax(0,1fr);grid-template-rows:58vh 48vh auto}
+  .vp{order:1}
+  .ed{order:2;border-right:0;border-top:1px solid var(--line)}
+  .brand small{display:none}
+  .hint{display:none}
+  .play .tm{display:none}
+  .bar{padding:8px 12px}
+}
+</style>
+</head>
+<body>
+<header class="bar">
+  <div class="brand">NC Toolpath Studio <span style="font:500 11px Inter,sans-serif;color:var(--mut)">v1.0 Beta</span><small id="fname">PLATE_FANUC.nc</small></div>
+  <div class="grp">
+    <button id="bOpen" class="pri" title="Open NC file (or drop it on the window)">Open</button>
+    <input id="file" type="file" hidden accept=".nc,.tap,.mpf,.spf,.h,.txt,.ngc,.cnc,.gcode,.nci,.eia,.min,.ptp,.iso,.din,.prg,.anc">
+    <button id="bSave" title="Save the edited program (Ctrl+S)">Save</button>
+    <button id="bCopy" title="Copy the whole program to the clipboard">Copy</button>
+  </div>
+  <div class="grp">
+    <label for="selSample">Sample</label>
+    <select id="selSample">
+      <option value="iso">Fanuc / Haas post</option>
+      <option value="siemens">Sinumerik 840D post</option>
+      <option value="heidenhain">Heidenhain TNC post</option>
+      <option value="maho">MAHO CNC 432 post</option>
+    </select>
+  </div>
+  <div class="grow"></div>
+  <div class="grp">
+    <label for="selDialect">Control</label>
+    <select id="selDialect">
+      <option value="auto">Auto-detect</option>
+      <option value="iso" title="Fanuc, Haas, Mazak, Okuma, Mach3, LinuxCNC, GRBL">ISO / Fanuc family</option>
+      <option value="siemens">Sinumerik 840D / 828D</option>
+      <option value="heidenhain">Heidenhain TNC (Klartext)</option>
+      <option value="heidiso">Heidenhain TNC (DIN/ISO)</option>
+      <option value="maho">MAHO / Philips CNC 432</option>
+    </select>
+    <label for="selMode">Colour by</label>
+    <select id="selMode">
+      <option value="feed">Feed rate F</option>
+      <option value="spindle">Spindle speed S</option>
+      <option value="fz">Feed per tooth fz</option>
+      <option value="vc">Cutting speed vc</option>
+      <option value="motion">Motion type</option>
+      <option value="tool">Tool</option>
+    </select>
+  </div>
+</header>
+
+<main class="work">
+  <section class="ed" aria-label="NC program">
+    <div class="edbody">
+      <div class="gut" id="gut"><div class="in" id="gutIn"></div></div>
+      <div class="code" id="codeBox">
+        <div class="bands" id="bands"></div>
+        <div class="hl" id="hl"></div>
+        <textarea id="code" spellcheck="false" autocomplete="off" autocapitalize="off" wrap="off" aria-label="NC code editor"></textarea>
+      </div>
+    </div>
+    <div class="edfoot"><span id="edPos">Ln 1, Col 1</span><span id="edInfo"></span></div>
+  </section>
+
+  <section class="vp" id="vp" aria-label="Toolpath backplot">
+    <canvas id="under"></canvas>
+    <canvas id="gl"></canvas>
+    <canvas id="over"></canvas>
+    <div class="vtop">
+      <div class="grp" id="views">
+        <button data-v="iso" class="on">Iso</button><button data-v="top">Top</button><button data-v="front">Front</button><button data-v="right">Right</button><button data-v="fit">Fit</button><button data-v="sel" title="Zoom to the selected lines">Zoom to selection</button>
+      </div>
+      <div class="grp">
+        <button id="tRapid" class="on" title="Show rapid moves (dashed)">Rapids</button>
+        <button id="tGrid" class="on">Grid</button>
+        <button id="tStock" class="on" title="Stock from BLK FORM / WORKPIECE">Stock</button>
+      </div>
+    </div>
+    <div class="tip" id="tip"></div>
+    <div class="hint">Drag to rotate · right-drag or Shift to pan · wheel to zoom · click a move to find its line</div>
+    <div class="play">
+      <button id="pRew" title="Back to start" aria-label="Back to start">⏮</button>
+      <button id="pPlay" title="Simulate" aria-label="Play">▶</button>
+      <input type="range" id="pSlide" min="0" max="1000" value="1000" aria-label="Simulation position">
+      <span class="tm" id="pTime">0:00 / 0:00</span>
+      <select id="pSpeed" aria-label="Simulation speed"><option value="1">1×</option><option value="10">10×</option><option value="50" selected>50×</option><option value="200">200×</option><option value="1000">1000×</option></select>
+    </div>
+  </section>
+
+  <aside class="side">
+    <div class="card">
+      <h2><span id="lgTitle">Feed rate</span><small id="lgUnit">mm/min · share of cutting time</small></h2>
+      <div id="cbarBox"><div class="cbar" id="cbar"></div><div class="cbl"><span id="cbMin"></span><span id="cbMax"></span></div></div>
+      <div class="lgwrap"><table class="lg"><tbody id="lgBody"></tbody></table></div>
+      <div class="msg" id="lgMsg">Click a value to isolate it; ✎ to change it in the program.</div>
+    </div>
+    <div class="card">
+      <h2>Edit feeds &amp; speeds <small id="edHint"></small></h2>
+      <div class="form">
+        <div class="full seg" id="eTarget"><button data-t="F" class="on">Feed F</button><button data-t="S">Spindle S</button></div>
+        <div class="full"><label for="eOp">Operation</label>
+          <select id="eOp" style="width:100%">
+            <option value="scale">Scale by %</option>
+            <option value="replace">Replace value</option>
+            <option value="cap">Limit to a maximum</option>
+            <option value="floor">Raise to a minimum</option>
+          </select></div>
+        <div id="eA"><label for="eV1" id="eL1">Percent</label><input type="number" id="eV1" value="110" step="any"></div>
+        <div id="eB"><label for="eV2" id="eL2">New value</label><input type="number" id="eV2" value="" step="any"></div>
+        <div class="full scope" role="radiogroup" aria-label="Scope">
+          <label><input type="radio" name="scope" value="all" checked> Whole program</label>
+          <label><input type="radio" name="scope" value="sel"> Selected lines</label>
+          <label><input type="radio" name="scope" value="tool"> Tool at cursor</label>
+        </div>
+      </div>
+      <div class="acts"><button class="pri" id="eApply">Apply</button><button id="eUndo" disabled>Undo</button></div>
+      <div class="msg" id="eMsg">Edits change only the F / S words; comments, line numbers and number format are kept.</div>
+    </div>
+    <div class="card">
+      <h2>Cycle time <small>estimate</small></h2>
+      <div class="big" id="sTime">0:00</div>
+      <dl class="kv" id="sKv"></dl>
+      <div class="form" style="margin-top:12px">
+        <div><label for="iRapid">Rapid rate (<span class="uu">mm</span>/min)</label><input type="number" id="iRapid" value="10000" min="1"></div>
+        <div><label for="iTop">Stock top Z (<span class="uu">mm</span>)</label><input type="number" id="iTop" value="0" step="any"></div>
+      </div>
+      <div class="msg">Path length ÷ programmed feed, plus programmed dwells; ignores acceleration and tool-change time. Feed moves wholly above stock top count as air cutting.</div>
+    </div>
+    <div class="card">
+      <h2>Tools <small>edit Ø and flutes z for fz / vc</small></h2>
+      <div class="scroll"><table class="tt2"><thead><tr><th>Tool</th><th>Ø</th><th>z</th><th class="num">Cut time</th><th class="num">F range</th><th class="num">S</th></tr></thead><tbody id="tBody"></tbody></table></div>
+    </div>
+    <div class="card">
+      <h2>Checks <small id="wCount"></small></h2>
+      <div class="form" style="margin-bottom:10px"><div class="full"><label for="selArc">Arc centres I J K</label>
+        <select id="selArc" style="width:100%"><option value="auto">Auto-detect (incremental or absolute)</option><option value="inc">Incremental from arc start</option><option value="abs">Absolute coordinates</option></select></div></div>
+      <ul class="warns" id="wList"></ul>
+    </div>
+  </aside>
+</main>
+<footer class="status" id="status"></footer>
+<div class="toast" id="toast"></div>
+<div class="drop" id="drop">Drop an NC file to open it</div>
+
+<script>
+/*@@PARSER@@*/
+/*@@SAMPLES@@*/
+/*@@APP@@*/
+</script>
+</body>
+</html>

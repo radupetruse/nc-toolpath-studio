@@ -1,0 +1,2170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NC Toolpath Studio v1.0 Beta</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work tool for CNC programmers and researchers: dense, exact, quiet
+   IDEA the backplot screen of a CNC control / CAM verifier, NC listing on the left, machine table on the right
+   PICTURE the live 3D toolpath, coloured by feed / spindle / chip load, filling the central pane
+   COLOUR graphite machine-console ground (fixed, both themes), white ink, cobalt selection, turbo scale for values
+   TYPE Space Grotesk 600 for headings + Inter for UI + JetBrains Mono for the NC listing
+   LAYOUT laptop: listing | backplot | analysis rail; 720px: backplot over listing+rail; phone: backplot, listing, rail */
+:root{color-scheme:dark;--bg:#0d1015;--panel:#141920;--panel2:#1a2029;--line:#27303c;--ink:#e9edf2;--mut:#97a3b3;--acc:#4d7cff;--acc2:#a9bdff;--vp:#090c10;--warn:#ffb86b;--bad:#ff6b7d}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,system-ui,sans-serif;display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden}
+button,select,input{font:inherit;color:inherit}
+button{background:var(--panel2);border:1px solid var(--line);border-radius:7px;min-height:34px;padding:0 12px;cursor:pointer}
+button:hover{border-color:#3b4656;background:#202733}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+button.pri:hover{background:#3d6af0}
+button.on{background:#20305a;border-color:#3e5fc4;color:#dbe4ff}
+button:disabled{opacity:.4;cursor:default}
+select{background:var(--panel2);border:1px solid var(--line);border-radius:7px;min-height:34px;padding:0 8px}
+input[type=number],input[type=text]{background:#0f1319;border:1px solid var(--line);border-radius:6px;min-height:32px;padding:0 8px;font-size:14px;width:100%}
+label{color:var(--mut)}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 14px;border-bottom:1px solid var(--line);background:var(--panel)}
+.brand{font:600 18px/1.1 'Space Grotesk',Inter,sans-serif;letter-spacing:-.01em;margin-right:8px;white-space:nowrap}
+.brand small{display:block;font:500 12px Inter,sans-serif;color:var(--mut);letter-spacing:0;margin-top:2px;max-width:260px;overflow:hidden;text-overflow:ellipsis}
+.grow{flex:1}
+.grp{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.grp label{font-size:13px}
+.work{display:grid;grid-template-columns:minmax(320px,33%) minmax(0,1fr) 340px;min-height:0}
+.ed{display:grid;grid-template-rows:minmax(0,1fr) auto;border-right:1px solid var(--line);min-height:0;background:#0f1318}
+.edbody{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);min-height:0;overflow:hidden}
+.gut{position:relative;overflow:hidden;background:#0c0f13;border-right:1px solid var(--line);color:#5c6878;font:13px/20px 'JetBrains Mono',monospace;text-align:right;user-select:none;cursor:pointer}
+.gut .in{position:absolute;left:0;right:0;top:6px;padding:0 8px 0 10px}
+.gut .in div{height:20px}
+.gut .in .cur{color:var(--ink)}
+.code{position:relative;overflow:hidden}
+.bands,.hl{position:absolute;left:0;right:0;top:6px;pointer-events:none}
+.bands div{position:absolute;left:0;right:0;height:20px}
+.bands .sel{background:rgba(77,124,255,.10)}
+.bands .cur{background:rgba(77,124,255,.22);box-shadow:inset 3px 0 0 var(--acc)}
+.bands .play{background:rgba(255,255,255,.08);box-shadow:inset 3px 0 0 #fff}
+.hl{left:12px;white-space:pre;font:13px/20px 'JetBrains Mono',monospace;font-variant-ligatures:none;tab-size:4;color:#cfd6df}
+.hl div{height:20px}
+textarea#code{position:absolute;inset:0;width:100%;height:100%;margin:0;border:0;resize:none;background:transparent;color:transparent;caret-color:#fff;padding:6px 12px;font:13px/20px 'JetBrains Mono',monospace;font-variant-ligatures:none;tab-size:4;white-space:pre;overflow:auto;outline:none}
+textarea#code::selection{background:rgba(77,124,255,.38);color:transparent}
+.t-g{color:#86a8ff}.t-m{color:#ff9d76}.t-f{color:#ffd866}.t-s{color:#ff86c8}.t-t{color:#7fe0a0}.t-n{color:#5c6878}.t-a{color:#eef2f6}.t-r{color:#c3a6ff}.t-q{color:#7fd6e0}.t-o{color:#b8c2cf}.t-c{color:#6f8a7e;font-style:italic}.t-str{color:#9fd79f}
+.edfoot{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:6px 12px;border-top:1px solid var(--line);color:var(--mut);font-size:13px;white-space:nowrap;overflow:hidden}
+.vp{position:relative;background:radial-gradient(120% 90% at 50% 40%,#111722 0%,var(--vp) 70%);min-height:0;overflow:hidden;touch-action:none}
+.vp canvas{position:absolute;inset:0;width:100%;height:100%}
+#gl{cursor:grab}
+#gl.drag{cursor:grabbing}
+.vtop{position:absolute;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;pointer-events:none}
+.vtop .grp{pointer-events:auto;background:rgba(20,25,32,.86);border:1px solid var(--line);border-radius:9px;padding:4px;gap:4px}
+.vtop button{min-height:32px;padding:0 10px;border-color:transparent;background:transparent;font-size:13px}
+.vtop button:hover{background:#232b37}
+.vtop button.on{background:#20305a;border-color:#3e5fc4}
+.tip{position:absolute;pointer-events:none;background:rgba(12,15,20,.95);border:1px solid #344052;border-radius:8px;padding:7px 10px;font-size:13px;max-width:340px;display:none;z-index:3}
+.tip b{font-family:'JetBrains Mono',monospace;font-weight:500;color:#fff;white-space:pre}
+.tip span{display:block;color:var(--mut);margin-top:2px}
+.play{position:absolute;left:10px;right:10px;bottom:10px;display:flex;align-items:center;gap:8px;background:rgba(20,25,32,.9);border:1px solid var(--line);border-radius:10px;padding:6px 10px}
+.play button{min-width:38px;padding:0 8px}
+.play input[type=range]{flex:1;accent-color:var(--acc);height:28px}
+.play .tm{font:13px 'JetBrains Mono',monospace;color:var(--mut);white-space:nowrap}
+.play select{min-height:32px;font-size:13px}
+.hint{position:absolute;right:12px;bottom:66px;color:#5f6b7b;font-size:12.5px;pointer-events:none;text-align:right}
+.side{border-left:1px solid var(--line);background:var(--panel);overflow:auto;min-height:0}
+.card{padding:14px 16px;border-bottom:1px solid var(--line)}
+.card h2{font:600 15px/1.2 'Space Grotesk',Inter,sans-serif;margin:0 0 10px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.card h2 small{font:500 12.5px Inter,sans-serif;color:var(--mut)}
+.big{font:600 34px/1 'Space Grotesk',Inter,sans-serif;letter-spacing:-.02em;white-space:nowrap}
+.kv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;font-size:13.5px;margin-top:10px}
+.kv dt{color:var(--mut)}
+.kv dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.kv dd.w{color:var(--warn)}
+.cbar{height:10px;border-radius:5px;margin:2px 0 4px}
+.cbl{display:flex;justify-content:space-between;color:var(--mut);font-size:12.5px;font-variant-numeric:tabular-nums}
+.lg{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+.lg td{padding:4px 4px;border-bottom:1px solid #1f2630;white-space:nowrap}
+.lg tr{cursor:pointer}
+.lg tr:hover td{background:#1b222c}
+.lg tr.iso td{background:#1d2a4a}
+.lg tr.dim td{opacity:.45}
+.lg .sw{width:14px;height:14px;border-radius:3px;display:inline-block;vertical-align:-2px}
+.lg .sw.dash{background:repeating-linear-gradient(90deg,#8a94a6 0 4px,transparent 4px 7px)!important;border:1px solid #8a94a6}
+.lg .v{text-align:right;font-weight:500}
+.lg .sh{width:38%}
+.lg .sh i{display:block;height:6px;border-radius:3px;background:#3b4658}
+.lg .tt{text-align:right;color:var(--mut)}
+.lg .ed button{min-height:26px;padding:0 7px;font-size:12px}
+.lgwrap{max-height:290px;overflow:auto}
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.form .full{grid-column:1/-1}
+.form label{display:block;font-size:12.5px;margin-bottom:3px}
+.seg{display:flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.seg button{flex:1;border:0;border-radius:0;min-height:32px;font-size:13px;background:transparent}
+.seg button.on{background:#20305a;color:#dbe4ff}
+.scope{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px}
+.scope label{color:var(--ink);display:flex;align-items:center;gap:5px;cursor:pointer}
+.acts{display:flex;gap:8px;margin-top:10px}
+.acts button{flex:1}
+.msg{color:var(--mut);font-size:12.5px;margin-top:8px;min-height:18px}
+.tt2{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+.tt2 th{color:var(--mut);font-weight:500;text-align:left;padding:3px 4px;border-bottom:1px solid var(--line);white-space:nowrap}
+.tt2 td{padding:4px 3px;border-bottom:1px solid #1f2630;white-space:nowrap}
+.tt2 td.num{text-align:right}
+.tt2 input{width:48px;min-height:28px;padding:0 5px;font-size:13px}
+.tt2 .nm{color:var(--mut);font-size:12px;max-width:120px;overflow:hidden;text-overflow:ellipsis;display:block}
+.scroll{overflow-x:auto}
+.warns{list-style:none;margin:0;padding:0;font-size:13px}
+.warns li{padding:6px 0;border-bottom:1px solid #1f2630;cursor:pointer;display:flex;gap:8px;justify-content:space-between}
+.warns li:hover{color:#fff}
+.warns li span{flex:1 1 auto}
+.warns li b{color:var(--warn);font-weight:500;white-space:nowrap;flex:none}
+.warns .ok{color:#7fe0a0;cursor:default}
+.status{display:flex;flex-wrap:wrap;gap:4px 18px;padding:6px 14px;border-top:1px solid var(--line);background:var(--panel);font:13px 'JetBrains Mono',monospace;color:var(--mut)}
+.status b{color:var(--ink);font-weight:500}
+.toast{position:fixed;left:50%;bottom:54px;transform:translateX(-50%);background:#1f2b4d;border:1px solid #3e5fc4;color:#fff;padding:9px 14px;border-radius:9px;font-size:13.5px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:10;max-width:90vw}
+.toast.show{opacity:1}
+.drop{position:fixed;inset:0;background:rgba(13,16,21,.88);display:none;place-items:center;font:600 24px 'Space Grotesk',sans-serif;z-index:20;border:3px dashed var(--acc)}
+.drop.show{display:grid}
+.sample{color:var(--mut);font-size:12.5px}
+@media (prefers-reduced-motion:reduce){.toast{transition:none}}
+@media (max-width:1180px){
+  body{overflow:auto;height:auto;display:block}
+  html{height:auto}
+  .work{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);grid-template-rows:62vh auto}
+  .ed{order:1;border-right:1px solid var(--line)}
+  .vp{order:2}
+  .side{order:3;grid-column:1/-1;border-left:0;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));overflow:visible}
+  .card{border-right:1px solid var(--line)}
+}
+@media (max-width:760px){
+  .work{grid-template-columns:minmax(0,1fr);grid-template-rows:58vh 48vh auto}
+  .vp{order:1}
+  .ed{order:2;border-right:0;border-top:1px solid var(--line)}
+  .brand small{display:none}
+  .hint{display:none}
+  .play .tm{display:none}
+  .bar{padding:8px 12px}
+}
+</style>
+</head>
+<body>
+<header class="bar">
+  <div class="brand">NC Toolpath Studio <span style="font:500 11px Inter,sans-serif;color:var(--mut)">v1.0 Beta</span><small id="fname">PLATE_FANUC.nc</small></div>
+  <div class="grp">
+    <button id="bOpen" class="pri" title="Open NC file (or drop it on the window)">Open</button>
+    <input id="file" type="file" hidden accept=".nc,.tap,.mpf,.spf,.h,.txt,.ngc,.cnc,.gcode,.nci,.eia,.min,.ptp,.iso,.din,.prg,.anc">
+    <button id="bSave" title="Save the edited program (Ctrl+S)">Save</button>
+    <button id="bCopy" title="Copy the whole program to the clipboard">Copy</button>
+  </div>
+  <div class="grp">
+    <label for="selSample">Sample</label>
+    <select id="selSample">
+      <option value="iso">Fanuc / Haas post</option>
+      <option value="siemens">Sinumerik 840D post</option>
+      <option value="heidenhain">Heidenhain TNC post</option>
+      <option value="maho">MAHO CNC 432 post</option>
+    </select>
+  </div>
+  <div class="grow"></div>
+  <div class="grp">
+    <label for="selDialect">Control</label>
+    <select id="selDialect">
+      <option value="auto">Auto-detect</option>
+      <option value="iso" title="Fanuc, Haas, Mazak, Okuma, Mach3, LinuxCNC, GRBL">ISO / Fanuc family</option>
+      <option value="siemens">Sinumerik 840D / 828D</option>
+      <option value="heidenhain">Heidenhain TNC (Klartext)</option>
+      <option value="heidiso">Heidenhain TNC (DIN/ISO)</option>
+      <option value="maho">MAHO / Philips CNC 432</option>
+    </select>
+    <label for="selMode">Colour by</label>
+    <select id="selMode">
+      <option value="feed">Feed rate F</option>
+      <option value="spindle">Spindle speed S</option>
+      <option value="fz">Feed per tooth fz</option>
+      <option value="vc">Cutting speed vc</option>
+      <option value="motion">Motion type</option>
+      <option value="tool">Tool</option>
+    </select>
+  </div>
+</header>
+
+<main class="work">
+  <section class="ed" aria-label="NC program">
+    <div class="edbody">
+      <div class="gut" id="gut"><div class="in" id="gutIn"></div></div>
+      <div class="code" id="codeBox">
+        <div class="bands" id="bands"></div>
+        <div class="hl" id="hl"></div>
+        <textarea id="code" spellcheck="false" autocomplete="off" autocapitalize="off" wrap="off" aria-label="NC code editor"></textarea>
+      </div>
+    </div>
+    <div class="edfoot"><span id="edPos">Ln 1, Col 1</span><span id="edInfo"></span></div>
+  </section>
+
+  <section class="vp" id="vp" aria-label="Toolpath backplot">
+    <canvas id="under"></canvas>
+    <canvas id="gl"></canvas>
+    <canvas id="over"></canvas>
+    <div class="vtop">
+      <div class="grp" id="views">
+        <button data-v="iso" class="on">Iso</button><button data-v="top">Top</button><button data-v="front">Front</button><button data-v="right">Right</button><button data-v="fit">Fit</button><button data-v="sel" title="Zoom to the selected lines">Zoom to selection</button>
+      </div>
+      <div class="grp">
+        <button id="tRapid" class="on" title="Show rapid moves (dashed)">Rapids</button>
+        <button id="tGrid" class="on">Grid</button>
+        <button id="tStock" class="on" title="Stock from BLK FORM / WORKPIECE">Stock</button>
+      </div>
+    </div>
+    <div class="tip" id="tip"></div>
+    <div class="hint">Drag to rotate · right-drag or Shift to pan · wheel to zoom · click a move to find its line</div>
+    <div class="play">
+      <button id="pRew" title="Back to start" aria-label="Back to start">⏮</button>
+      <button id="pPlay" title="Simulate" aria-label="Play">▶</button>
+      <input type="range" id="pSlide" min="0" max="1000" value="1000" aria-label="Simulation position">
+      <span class="tm" id="pTime">0:00 / 0:00</span>
+      <select id="pSpeed" aria-label="Simulation speed"><option value="1">1×</option><option value="10">10×</option><option value="50" selected>50×</option><option value="200">200×</option><option value="1000">1000×</option></select>
+    </div>
+  </section>
+
+  <aside class="side">
+    <div class="card">
+      <h2><span id="lgTitle">Feed rate</span><small id="lgUnit">mm/min · share of cutting time</small></h2>
+      <div id="cbarBox"><div class="cbar" id="cbar"></div><div class="cbl"><span id="cbMin"></span><span id="cbMax"></span></div></div>
+      <div class="lgwrap"><table class="lg"><tbody id="lgBody"></tbody></table></div>
+      <div class="msg" id="lgMsg">Click a value to isolate it; ✎ to change it in the program.</div>
+    </div>
+    <div class="card">
+      <h2>Edit feeds &amp; speeds <small id="edHint"></small></h2>
+      <div class="form">
+        <div class="full seg" id="eTarget"><button data-t="F" class="on">Feed F</button><button data-t="S">Spindle S</button></div>
+        <div class="full"><label for="eOp">Operation</label>
+          <select id="eOp" style="width:100%">
+            <option value="scale">Scale by %</option>
+            <option value="replace">Replace value</option>
+            <option value="cap">Limit to a maximum</option>
+            <option value="floor">Raise to a minimum</option>
+          </select></div>
+        <div id="eA"><label for="eV1" id="eL1">Percent</label><input type="number" id="eV1" value="110" step="any"></div>
+        <div id="eB"><label for="eV2" id="eL2">New value</label><input type="number" id="eV2" value="" step="any"></div>
+        <div class="full scope" role="radiogroup" aria-label="Scope">
+          <label><input type="radio" name="scope" value="all" checked> Whole program</label>
+          <label><input type="radio" name="scope" value="sel"> Selected lines</label>
+          <label><input type="radio" name="scope" value="tool"> Tool at cursor</label>
+        </div>
+      </div>
+      <div class="acts"><button class="pri" id="eApply">Apply</button><button id="eUndo" disabled>Undo</button></div>
+      <div class="msg" id="eMsg">Edits change only the F / S words; comments, line numbers and number format are kept.</div>
+    </div>
+    <div class="card">
+      <h2>Cycle time <small>estimate</small></h2>
+      <div class="big" id="sTime">0:00</div>
+      <dl class="kv" id="sKv"></dl>
+      <div class="form" style="margin-top:12px">
+        <div><label for="iRapid">Rapid rate (<span class="uu">mm</span>/min)</label><input type="number" id="iRapid" value="10000" min="1"></div>
+        <div><label for="iTop">Stock top Z (<span class="uu">mm</span>)</label><input type="number" id="iTop" value="0" step="any"></div>
+      </div>
+      <div class="msg">Path length ÷ programmed feed, plus programmed dwells; ignores acceleration and tool-change time. Feed moves wholly above stock top count as air cutting.</div>
+    </div>
+    <div class="card">
+      <h2>Tools <small>edit Ø and flutes z for fz / vc</small></h2>
+      <div class="scroll"><table class="tt2"><thead><tr><th>Tool</th><th>Ø</th><th>z</th><th class="num">Cut time</th><th class="num">F range</th><th class="num">S</th></tr></thead><tbody id="tBody"></tbody></table></div>
+    </div>
+    <div class="card">
+      <h2>Checks <small id="wCount"></small></h2>
+      <div class="form" style="margin-bottom:10px"><div class="full"><label for="selArc">Arc centres I J K</label>
+        <select id="selArc" style="width:100%"><option value="auto">Auto-detect (incremental or absolute)</option><option value="inc">Incremental from arc start</option><option value="abs">Absolute coordinates</option></select></div></div>
+      <ul class="warns" id="wList"></ul>
+    </div>
+  </aside>
+</main>
+<footer class="status" id="status"></footer>
+<div class="toast" id="toast"></div>
+<div class="drop" id="drop">Drop an NC file to open it</div>
+
+<script>
+// ===== NC PARSER: ISO (Fanuc/Haas/Mazak/Mach3/LinuxCNC/GRBL), Siemens 840D, Heidenhain TNC =====
+const NC = (() => {
+  'use strict';
+  const TAU = Math.PI * 2;
+  const NUM = '[-+]?(?:\\d+\\.?\\d*|\\.\\d+)';
+
+  function detectDialect(text) {
+    const t = text.slice(0, 300000).replace(/(^|\s)\([^)\n]*\)/gm, '$1');
+    let h = 0, s = 0;
+    if (/BEGIN\s+PGM/i.test(t)) h += 5;
+    if (/TOOL\s+CALL/i.test(t)) h += 3;
+    if (/^\s*\d+\s+L\s+[IXYZABCRF]/im.test(t)) h += 3;
+    if (/^\s*\d*\s*L\s+.*\bFMAX\b/im.test(t)) h += 2;
+    if (/^\s*\d*\s*CC\s+I?[XYZ]/im.test(t)) h += 2;
+    if (/CYCL\s+DEF/i.test(t)) h += 2;
+    if (/CYCLE\d{2,3}\s*\(/i.test(t)) s += 4;
+    if (/\bMCALL\b/i.test(t)) s += 3;
+    if (/\bCR\s*=/i.test(t)) s += 3;
+    if (/=\s*(AC|IC)\s*\(/i.test(t)) s += 3;
+    if (/\bT\s*=\s*"/i.test(t)) s += 3;
+    if (/\b(MSG|WORKPIECE|CYCLE832|CYCLE800)\s*\(/i.test(t)) s += 2;
+    if (/\bG64[0-5]\b/i.test(t)) s += 2;
+    if (/^\s*(TRANS|ATRANS|AROT|TRAORI|TRAFOOF|SUPA)\b/im.test(t)) s += 2;
+    if (h >= 4 && h >= s) return 'heidenhain';
+    if (s >= 3) return 'siemens';
+    if (/(?:^|[^0-9])G79(?!\d)/m.test(t) || /^\s*%\s*PM\b/m.test(t)) return 'maho';
+    if (/^\s*%\S+\s+G7[01]\b/m.test(t) || /^N9{6}\s*%/m.test(t)) return 'heidiso';
+    return 'iso';
+  }
+
+  function prescanMaxZ(text) {
+    const re = /(?:^|[^A-Z_I])Z\s*=?\s*([-+]?(?:\d+\.?\d*|\.\d+))/gim;
+    let m, mx = -Infinity, c = 0;
+    while ((m = re.exec(text)) && c < 400000) { const v = parseFloat(m[1]); if (v > mx && v < 1e5) mx = v; c++; }
+    return isFinite(mx) ? mx : 50;
+  }
+
+  function toolHints(str) {
+    const r = {};
+    let m = str.match(/(?:\bD(?:IA(?:METER)?)?\.?\s*[=:\-]?\s*|Ø\s*|\bDIAM\.?\s*[=:]?\s*|(?:^|[_\s])D(?=\d))(\d*\.?\d+)/i);
+    if (m) { const v = parseFloat(m[1]); if (v > 0 && v < 2000) r.dia = v; }
+    if (!r.dia && /TAP|THREAD|GEW/i.test(str)) { m = str.match(/(?:^|[_\s\-])M(\d+(?:\.\d+)?)/i); if (m) r.dia = parseFloat(m[1]); }
+    m = str.match(/(\d+)\s*(?:FL\b|FLT\b|FLUTES?\b|TEETH\b|-?FLUTE)/i) || str.match(/(?:FLUTES?|TEETH|\bZ)\s*[=:]\s*(\d+)/i);
+    if (m) { const v = parseInt(m[1], 10); if (v > 0 && v < 40) r.flutes = v; }
+    return r;
+  }
+
+  const MISMATCH = 'Arc end point not on the programmed radius';
+  function parse(text, opts) {
+    opts = opts || {};
+    const dialect = (!opts.dialect || opts.dialect === 'auto') ? detectDialect(text) : opts.dialect;
+    const ac = opts.arcCenter || 'auto';
+    if (dialect !== 'iso' && dialect !== 'maho' && dialect !== 'heidiso') return parseOnce(text, dialect, false);
+    if (ac !== 'auto') { const r = parseOnce(text, dialect, ac === 'abs'); r.arcMode = ac; return r; }
+    const def = dialect === 'maho';
+    const mis = r => { const w = r.warnings.find(x => x.msg === MISMATCH); return w ? w.count : 0; };
+    let r = parseOnce(text, dialect, def); r.arcMode = def ? 'abs' : 'inc';
+    if (mis(r) > 0 && r.arcCount > 0) {
+      const r2 = parseOnce(text, dialect, !def);
+      if (mis(r2) < mis(r)) { r = r2; r.arcMode = def ? 'inc' : 'abs'; }
+    }
+    r.arcAuto = true;
+    return r;
+  }
+  function parseOnce(text, dialect, arcAbs0) {
+    const lines = text.split('\n');
+    const N = lines.length;
+    const homeZ = prescanMaxZ(text);
+    const hasM6 = dialect === 'heidenhain' ? false : /(?:^|[^A-Z0-9])M0*6(?!\d)/im.test(text);
+
+    // output buffers
+    const P = [], SL = [], ST = [], SF = [], SS = [], STL = [], SD = [], SA = [];
+    const lineFirst = new Int32Array(N).fill(-1), lineCount = new Int32Array(N);
+    const lnX = new Float32Array(N), lnY = new Float32Array(N), lnZ = new Float32Array(N);
+    const lnF = new Float32Array(N), lnS = new Float32Array(N), lnT = new Int16Array(N), lnM = new Int8Array(N);
+    const tools = [{ label: '—', name: 'no tool', dia: NaN, flutes: NaN, firstLine: -1, comment: '' }];
+    const toolIndex = new Map();
+    const warnMap = new Map();
+    let stock = null;
+    let pendingComment = null;
+
+    const st = {
+      x: 0, y: 0, z: homeZ, kx: false, ky: false, kz: false,
+      motion: 0, plane: 17, abs: true, arcAbs: !!arcAbs0, units: 'mm', maho: dialect === 'maho', heidIso: dialect === 'heidiso', g20Line: -1, mcyc: null, mref: null,
+      f: 0, feedMode: 94, s: 0, spOn: false, toolIdx: 0, nextTool: 0, toolF: 0,
+      cycle: null, retMode: 98, mcall: null, hcyc: null, cc: null, lastDir: null
+    };
+
+    function warn(i, msg) {
+      let w = warnMap.get(msg);
+      if (!w) { w = { msg, count: 0, lines: [] }; warnMap.set(msg, w); }
+      w.count++; if (w.lines.length < 8) w.lines.push(i);
+    }
+    const known = () => st.kx && st.ky && st.kz;
+    function effFeed() {
+      if (st.feedMode === 95) return st.f * (st.spOn ? st.s : 0);
+      return st.f;
+    }
+    function seg(x0, y0, z0, x1, y1, z1, type, i, fo, la) {
+      if (x0 === x1 && y0 === y1 && z0 === z1) return;
+      const k = SL.length;
+      P.push(x0, y0, z0, x1, y1, z1); SL.push(i); ST.push(type);
+      SF.push(type === 0 ? 0 : (fo != null ? fo : effFeed()));
+      SS.push(st.spOn ? st.s : 0); STL.push(st.toolIdx); SD.push(0); SA.push(la != null ? la : -1);
+      if (lineFirst[i] < 0) lineFirst[i] = k;
+      lineCount[i]++;
+    }
+    function dwell(sec, i) {
+      if (!(sec > 0) || !SD.length) return;
+      if (lineFirst[i] < 0 && SL.length && SL[SL.length - 1] !== i) { /* dwell on its own line: attach to last motion */ }
+      SD[SD.length - 1] += sec;
+    }
+    const dwellT = (sec, i) => dwell(sec, i);
+    function planeAxes() { return st.plane === 18 ? [2, 0, 1] : st.plane === 19 ? [1, 2, 0] : [0, 1, 2]; }
+    function feedChecks(type, i) {
+      if (type === 0) return;
+      if (!(effFeed() > 0)) warn(i, 'Feed move without a valid feed rate (F)');
+      if (!st.spOn) warn(i, 'Feed move with spindle stopped');
+    }
+    function moveTo(nx, ny, nz, type, i, fo) {
+      if (!known()) { st.x = nx; st.y = ny; st.z = nz; return; }
+      if (type !== 0 && fo == null) feedChecks(type, i);
+      const p = [st.x, st.y, st.z], q = [nx, ny, nz];
+      const [a, b] = planeAxes();
+      const da = q[a] - p[a], db = q[b] - p[b], dl = Math.hypot(da, db);
+      if (dl > 1e-9) st.lastDir = [da / dl, db / dl];
+      seg(st.x, st.y, st.z, nx, ny, nz, type, i, fo);
+      st.x = nx; st.y = ny; st.z = nz;
+    }
+    // center: world xyz array, or null with rad (signed: + minor arc, - major arc)
+    function arcTo(ex, ey, ez, cw, center, rad, i) {
+      if (!known()) { st.x = ex; st.y = ey; st.z = ez; return; }
+      arcCount++;
+      feedChecks(2, i);
+      const [a, b, c] = planeAxes();
+      const p0 = [st.x, st.y, st.z], p1 = [ex, ey, ez];
+      let ca, cb;
+      const chord = Math.hypot(p1[a] - p0[a], p1[b] - p0[b]);
+      if (rad != null) {
+        if (chord < 1e-9) { warn(i, 'Arc with radius word and identical start/end point ignored'); moveTo(ex, ey, ez, 1, i); return; }
+        const r = Math.abs(rad);
+        let h2 = r * r - chord * chord / 4;
+        if (h2 < 0) { if (h2 < -1e-3 * r * r) warn(i, 'Arc radius smaller than half the chord (corrected)'); h2 = 0; }
+        const h = Math.sqrt(h2), mx = (p0[a] + p1[a]) / 2, my = (p0[b] + p1[b]) / 2;
+        const nx = -(p1[b] - p0[b]) / chord, ny = (p1[a] - p0[a]) / chord;
+        let side = cw ? -1 : 1; if (rad < 0) side = -side;
+        ca = mx + side * h * nx; cb = my + side * h * ny;
+      } else { ca = center[a]; cb = center[b]; }
+      const r0 = Math.hypot(p0[a] - ca, p0[b] - cb), r1 = Math.hypot(p1[a] - ca, p1[b] - cb);
+      if (r0 < 1e-9) { warn(i, 'Arc with zero radius drawn as line'); moveTo(ex, ey, ez, 1, i); return; }
+      const tolR = (st.units === 'in' ? 0.0001 : 0.002) + r0 * 0.0005;
+      if (Math.abs(r0 - r1) > tolR) warn(i, MISMATCH);
+      const a0 = Math.atan2(p0[b] - cb, p0[a] - ca), a1 = Math.atan2(p1[b] - cb, p1[a] - ca);
+      let sw;
+      if (chord < 1e-7 && rad == null) sw = cw ? -TAU : TAU;
+      else { sw = a1 - a0; if (cw) { while (sw >= 0) sw -= TAU; } else { while (sw <= 0) sw += TAU; } }
+      const tol = st.units === 'in' ? 0.0002 : 0.005, rr = Math.max(r0, r1);
+      let step = rr > tol ? 2 * Math.acos(1 - tol / rr) : Math.PI / 12;
+      step = Math.min(Math.PI / 12, Math.max(Math.PI / 180, step));
+      const n = Math.min(1440, Math.max(2, Math.ceil(Math.abs(sw) / step)));
+      let px = p0[0], py = p0[1], pz = p0[2];
+      for (let k = 1; k <= n; k++) {
+        const t = k / n, ang = a0 + sw * t, r = r0 + (r1 - r0) * t, q = [0, 0, 0];
+        if (k === n) { q[0] = ex; q[1] = ey; q[2] = ez; }
+        else { q[a] = ca + r * Math.cos(ang); q[b] = cb + r * Math.sin(ang); q[c] = p0[c] + (p1[c] - p0[c]) * t; }
+        seg(px, py, pz, q[0], q[1], q[2], 2, i, undefined, Math.hypot((r0 + r1) / 2 * Math.abs(sw) / n, (p1[c] - p0[c]) / n));
+        px = q[0]; py = q[1]; pz = q[2];
+      }
+      const ea = a0 + sw, sg = sw < 0 ? -1 : 1;
+      st.lastDir = [-Math.sin(ea) * sg, Math.cos(ea) * sg];
+      st.x = ex; st.y = ey; st.z = ez;
+    }
+    function homeZMove(i) {
+      if (known()) seg(st.x, st.y, st.z, st.x, st.y, homeZ, 0, i);
+      st.z = homeZ; st.kz = true;
+      warn(i, 'Machine-coordinate / reference return approximated as Z to highest programmed Z');
+    }
+    function getTool(label, i) {
+      let idx = toolIndex.get(label);
+      if (idx === undefined) {
+        idx = tools.length;
+        tools.push({ label, name: '', dia: NaN, flutes: NaN, firstLine: i, comment: '' });
+        toolIndex.set(label, idx);
+        const hints = toolHints(label);
+        if (hints.dia) tools[idx].dia = hints.dia;
+        if (hints.flutes) tools[idx].flutes = hints.flutes;
+      }
+      return idx;
+    }
+    function applyComment(idx, c) {
+      const t = tools[idx]; if (!t) return;
+      if (!t.comment) t.comment = c.trim().slice(0, 80);
+      const h = toolHints(c);
+      if (h.dia && !(t.dia > 0)) t.dia = h.dia;
+      if (h.flutes && !(t.flutes > 0)) t.flutes = h.flutes;
+    }
+    function activateTool(idx, i) {
+      st.toolIdx = idx;
+      if (pendingComment && i - pendingComment.i <= 4) applyComment(idx, pendingComment.c);
+      pendingComment = null;
+    }
+    function selectTool(label, i, immediate) {
+      const idx = getTool(label, i);
+      if (immediate || !hasM6) activateTool(idx, i); else st.nextTool = idx;
+      return idx;
+    }
+    function handleComment(c, i, toolChanged) {
+      if (!c || !c.trim()) return;
+      const tm = c.match(/\bT\s*[-#:]?\s*(\d{1,4})\b/i) || c.match(/\bTOOL\s*(?:NO\.?|NUMBER|#)?\s*[-:=]?\s*(\d{1,4})\b/i);
+      if (tm && (/D(?:IA)?|Ø|MILL|DRILL|TAP|REAM|BORE|FLUTE|CHAMF|SPOT|BALL|RADIUS|TOOL/i.test(c))) {
+        const label = 'T' + parseInt(tm[1], 10);
+        if (toolChanged && tools[st.toolIdx] && tools[st.toolIdx].label !== label && !toolIndex.has(label)) { applyComment(st.toolIdx, c); return; }
+        applyComment(getTool(label, i), c); return;
+      }
+      if (toolChanged) { applyComment(st.toolIdx, c); return; }
+      if (/D(?:IA)?\.?\s*[=:\-]?\s*\d|Ø|MILL|DRILL|TAP|REAM|FLUTE/i.test(c)) pendingComment = { c, i };
+    }
+
+    // ---------- canned cycles ----------
+    function isoCycle(nx, ny, i) {
+      const c = st.cycle;
+      if (!(isFinite(c.z) && isFinite(c.r))) { warn(i, 'Canned cycle without Z or R'); moveTo(nx, ny, st.z, 0, i); return; }
+      moveTo(nx, ny, st.z, 0, i);
+      if (!known()) return;
+      moveTo(nx, ny, c.r, 0, i);
+      const g = c.g, fo = effFeed();
+      if (!(fo > 0)) warn(i, 'Feed move without a valid feed rate (F)');
+      if (!st.spOn && g !== 84 && g !== 74) warn(i, 'Feed move with spindle stopped');
+      if ((g === 83 || g === 73) && c.q > 0 && c.r > c.z) {
+        let d = c.r;
+        while (d > c.z + 1e-9) {
+          const nd = Math.max(c.z, d - c.q);
+          if (d !== c.r) { moveTo(nx, ny, g === 83 ? d + 0.5 * Math.min(1, c.q) : d, 0, i); }
+          moveTo(nx, ny, nd, 3, i, fo);
+          d = nd;
+          if (d > c.z + 1e-9) moveTo(nx, ny, g === 83 ? c.r : d + Math.min(0.5, c.q * 0.2), 0, i);
+        }
+      } else moveTo(nx, ny, c.z, 3, i, fo);
+      if ((g === 82 || g === 89 || g === 88) && c.p > 0) dwell(c.p, i);
+      const ret = st.retMode === 99 ? c.r : Math.max(c.init, c.r);
+      const feedOut = g === 84 || g === 74 || g === 85 || g === 89;
+      if (feedOut) { moveTo(nx, ny, c.r, 3, i, fo); moveTo(nx, ny, ret, 0, i); }
+      else moveTo(nx, ny, ret, 0, i);
+    }
+    function mahoCycle(nx, ny, ref, i) {
+      const c = st.mcyc;
+      moveTo(nx, ny, st.z, 0, i);
+      if (!known()) return;
+      const safe = ref + c.clr, bottom = ref + c.depth, fo = effFeed();
+      if (!(fo > 0)) warn(i, 'Feed move without a valid feed rate (F)');
+      if (!st.spOn) warn(i, 'Feed move with spindle stopped');
+      moveTo(nx, ny, safe, 0, i);
+      if (c.g === 83 && c.first > 0 && c.first < -c.depth) {
+        let cur = ref, step = c.first, n = 0;
+        while (cur > bottom + 1e-9 && n++ < 500) {
+          const nxt = Math.max(bottom, cur - step);
+          if (cur < ref) moveTo(nx, ny, cur + 0.5, 0, i);
+          moveTo(nx, ny, nxt, 3, i, fo);
+          cur = nxt;
+          if (cur > bottom + 1e-9) moveTo(nx, ny, safe, 0, i);
+          step = Math.max(c.dec > 0 ? c.dec : step, step - c.dec);
+        }
+      } else moveTo(nx, ny, bottom, 3, i, fo);
+      dwell(c.dwell, i);
+      if (c.g === 84 || c.g === 85 || c.g === 89) moveTo(nx, ny, safe, 3, i, fo);
+      moveTo(nx, ny, safe + c.ret, 0, i);
+    }
+    function siemensCycle(p, i) {
+      const safe = p.rfp + (isFinite(p.sdis) ? p.sdis : 0);
+      const depth = isFinite(p.dp) ? p.dp : p.rfp - Math.abs(p.dpr || 0);
+      if (!known()) { warn(i, 'Cycle called before the position is known'); return; }
+      moveTo(st.x, st.y, safe, 0, i);
+      const fo = p.ffr > 0 ? p.ffr : effFeed();
+      if (!(fo > 0)) warn(i, 'Feed move without a valid feed rate (F)');
+      if (!st.spOn) warn(i, 'Feed move with spindle stopped');
+      const first = isFinite(p.fdep) ? p.rfp - p.fdep : (p.fdpr > 0 ? p.fdpr : 0);
+      if (p.num === 83 && first > 0 && first < p.rfp - depth) {
+        let cur = p.rfp, step = first, n = 0;
+        while (cur > depth + 1e-9 && n++ < 500) {
+          const nxt = Math.max(depth, cur - step);
+          if (cur < p.rfp) moveTo(st.x, st.y, cur + (p.vari === 0 ? 0 : 0.5), 0, i);
+          moveTo(st.x, st.y, nxt, 3, i, fo);
+          if (p.dtb > 0) dwell(p.dtb, i);
+          cur = nxt;
+          if (cur > depth + 1e-9) moveTo(st.x, st.y, p.vari === 0 ? cur + 1 : safe, 0, i);
+          if (p.dam > 0) step = Math.max(p.dam, step - p.dam);
+        }
+      } else {
+        moveTo(st.x, st.y, depth, 3, i, fo);
+        if (p.dtb > 0) dwell(p.dtb, i);
+      }
+      if (p.num === 84 || p.num === 840 || p.num === 85 || p.num === 89) moveTo(st.x, st.y, safe, 3, i, p.rff > 0 ? p.rff : fo);
+      moveTo(st.x, st.y, isFinite(p.rtp) ? p.rtp : safe, 0, i);
+    }
+    const HEID_SUPPORTED = new Set([200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 240, 241]);
+    function heidCycle(i) {
+      const c = st.hcyc;
+      if (!c) { warn(i, 'Cycle call without CYCL DEF'); return; }
+      if (!HEID_SUPPORTED.has(c.num)) { warn(i, 'Heidenhain cycle ' + c.num + ' not simulated'); return; }
+      if (!known()) { warn(i, 'Cycle called before the position is known'); return; }
+      const q = c.q, surf = q[203] ?? 0, clr = q[200] ?? 2, depth = q[201] ?? 0, clr2 = q[204] ?? 0;
+      const fo = q[206] ?? q[207] ?? q[208] ?? st.f;
+      if (st.z < surf + clr) moveTo(st.x, st.y, surf + Math.max(clr, clr2), 0, i);
+      moveTo(st.x, st.y, surf + clr, 0, i);
+      if (!st.spOn) warn(i, 'Feed move with spindle stopped');
+      moveTo(st.x, st.y, surf + depth, 3, i, fo);
+      if (q[211] > 0) dwell(q[211], i);
+      if (c.num === 207 || c.num === 209 || c.num === 201 || c.num === 202) moveTo(st.x, st.y, surf + clr, 3, i, fo);
+      moveTo(st.x, st.y, surf + Math.max(clr, clr2), 0, i);
+    }
+
+    // ---------- ISO / Fanuc family ----------
+    const ISO_RE = /([A-Z])\s*([-+]?(?:\d+\.?\d*|\.\d+))/g;
+    function parseISO(raw, i) {
+      let s = raw, comment = '';
+      if (s.indexOf('(') >= 0) s = s.replace(/\(([^)]*)\)?/g, (m, c) => { comment += (comment ? ' ' : '') + c; return ' '; });
+      const sc = s.indexOf(';');
+      if (sc >= 0) { comment += (comment ? ' ' : '') + s.slice(sc + 1); s = s.slice(0, sc); }
+      s = s.trim().toUpperCase();
+      let toolChanged = false;
+      if (st.heidIso && s[0] === '%') { if (/\bG70\b/.test(s)) st.units = 'in'; else if (/\bG71\b/.test(s)) st.units = 'mm'; }
+      if (s && s[0] !== '%') {
+        if (s[0] === '/') { s = s.slice(1); warn(i, 'Block-delete (/) lines are executed'); }
+        s = s.replace(/^O\d+/, ' ').replace(/^:\d+/, ' ');
+        if (/[#\[]/.test(s)) warn(i, 'Macro variables / expressions not evaluated');
+        toolChanged = execISO(s, i);
+      }
+      handleComment(comment, i, toolChanged);
+    }
+    function execISO(s, i) {
+      const w = {}, gs = [], ms = [];
+      let m; ISO_RE.lastIndex = 0;
+      while ((m = ISO_RE.exec(s))) {
+        const L = m[1], v = parseFloat(m[2]);
+        if (L === 'G') gs.push(Math.round(v * 10) / 10);
+        else if (L === 'M') ms.push(Math.round(v));
+        else w[L] = v;
+      }
+      let nonModal = null, newCycle = null, toolChanged = false;
+      if (st.heidIso && gs.includes(99) && w.T !== undefined) {
+        const idx = getTool('T' + Math.round(w.T), i);
+        if (w.R !== undefined && !(tools[idx].dia > 0)) tools[idx].dia = Math.abs(w.R) * 2;
+        if (!tools[idx].comment) tools[idx].comment = 'G99 tool definition' + (w.R !== undefined ? ' R' + Math.abs(w.R) : '');
+        return false;
+      }
+      if (st.heidIso) { if (gs.includes(70)) st.units = 'in'; if (gs.includes(71)) st.units = 'mm'; }
+      for (const g of gs) {
+        switch (g) {
+          case 0: case 1: case 2: case 3: st.motion = g; if (st.cycle) st.cycle = null; break;
+          case 4: nonModal = 'dwell'; break;
+          case 17: case 18: case 19: st.plane = g; break;
+          case 20: st.units = 'in'; if (st.g20Line < 0) st.g20Line = i; break;
+          case 21: st.units = 'mm'; break;
+          case 28: case 30: nonModal = 'home'; break;
+          case 53: nonModal = 'machine'; break;
+          case 41: case 42: warn(i, 'Cutter radius compensation (G41/G42) not applied: programmed path shown'); break;
+          case 10: nonModal = 'skip'; break;
+          case 12: case 13: warn(i, 'G12/G13 circular pocket not simulated'); nonModal = 'skip'; break;
+          case 51: case 68: case 52: case 51.1: warn(i, 'Scaling / rotation / local coordinates (G51/G52/G68) not applied'); break;
+          case 65: case 66: warn(i, 'Macro calls (G65/G66) not expanded'); break;
+          case 73: case 74: case 76: case 81: case 82: case 83: case 84: case 85: case 86: case 87: case 88: case 89:
+            newCycle = g; break;
+          case 79: if (st.maho) nonModal = 'call79'; break;
+          case 80: st.cycle = null; st.mcyc = null; break;
+          case 90: st.abs = true; break;
+          case 91: st.abs = false; break;
+          case 90.1: st.arcAbs = true; break;
+          case 91.1: st.arcAbs = false; break;
+          case 93: st.feedMode = 93; warn(i, 'Inverse-time feed (G93) shown as programmed F'); break;
+          case 94: st.feedMode = 94; break;
+          case 95: st.feedMode = 95; break;
+          case 98: st.retMode = 98; break;
+          case 99: st.retMode = 99; break;
+        }
+      }
+      if (nonModal === 'skip') return false;
+      if (w.F !== undefined && nonModal !== 'dwell') st.f = w.F;
+      if (w.S !== undefined) st.s = w.S;
+      if (w.T !== undefined) { selectTool('T' + Math.round(w.T), i, false); if (!hasM6) toolChanged = true; }
+      for (const mm of ms) {
+        if (mm === 3 || mm === 4) st.spOn = true;
+        else if (mm === 6) { activateTool(st.nextTool || st.toolIdx, i); toolChanged = true; }
+        else if (mm === 98) warn(i, 'Subprogram calls (M98) not expanded');
+        else if (mm === 0 || mm === 1) { /* stop */ }
+      }
+      if (nonModal === 'dwell') {
+        const pm = s.match(/P\s*(\d*\.?\d+)/);
+        dwell(w.X !== undefined ? w.X : w.U !== undefined ? w.U : pm ? (pm[1].includes('.') ? parseFloat(pm[1]) : parseFloat(pm[1]) / 1000) : 0, i);
+        for (const mm of ms) if (mm === 5 || mm === 30 || mm === 2) st.spOn = false; return toolChanged; }
+      const has = k => w[k] !== undefined;
+      if (nonModal === 'home' || nonModal === 'machine') {
+        if (has('Z')) homeZMove(i);
+        if (has('X') || has('Y')) warn(i, 'X/Y reference or machine moves not simulated');
+        for (const mm of ms) if (mm === 5 || mm === 30 || mm === 2) st.spOn = false;
+        return toolChanged;
+      }
+      if (st.maho && newCycle !== null) {
+        st.mcyc = { g: newCycle, dwell: w.X || 0, clr: Math.abs(w.Y || 0), depth: -Math.abs(w.Z || 0), ret: Math.abs(w.B || 0), dec: Math.abs(w.I || 0), first: Math.abs(w.K || 0) };
+        for (const mm of ms) if (mm === 5 || mm === 30 || mm === 2) st.spOn = false;
+        return toolChanged;
+      }
+      if (nonModal === 'call79') {
+        const nx = has('X') ? (st.abs ? w.X : st.x + w.X) : st.x;
+        const ny = has('Y') ? (st.abs ? w.Y : st.y + w.Y) : st.y;
+        if (has('X')) st.kx = true; if (has('Y')) st.ky = true;
+        const c = st.mcyc;
+        if (!c) { warn(i, 'G79 cycle call without a cycle definition'); moveTo(nx, ny, st.z, 0, i); return toolChanged; }
+        const ref = has('Z') ? (st.abs ? w.Z : st.z + w.Z) : (st.mref != null ? st.mref : st.z - c.clr);
+        st.mref = ref;
+        mahoCycle(nx, ny, ref, i);
+        return toolChanged;
+      }
+      if (newCycle !== null) {
+        const fresh = !st.cycle;
+        st.cycle = st.cycle || {};
+        const c = st.cycle; c.g = newCycle;
+        if (fresh) { c.init = st.z; c.q = 0; c.r = NaN; c.z = NaN; }
+        if (!st.abs) warn(i, 'Incremental (G91) canned cycles approximated');
+      }
+      if (st.cycle) {
+        const c = st.cycle;
+        if (has('R')) c.r = st.abs ? w.R : st.z + w.R;
+        if (has('Z')) c.z = st.abs ? w.Z : c.r + w.Z;
+        if (has('Q')) c.q = Math.abs(w.Q);
+        if (has('P')) { const pm = s.match(/P\s*(\d*\.?\d+)/); c.p = pm && pm[1].includes('.') ? w.P : w.P / 1000; }
+        if (newCycle !== null || has('X') || has('Y')) {
+          const nx = has('X') ? (st.abs ? w.X : st.x + w.X) : st.x;
+          const ny = has('Y') ? (st.abs ? w.Y : st.y + w.Y) : st.y;
+          if (has('X')) st.kx = true; if (has('Y')) st.ky = true;
+          if (has('K') && w.K === 0) { /* K0: store only */ } else isoCycle(nx, ny, i);
+        }
+      } else {
+        const anyAxis = has('X') || has('Y') || has('Z');
+        const arcOnly = (st.motion === 2 || st.motion === 3) && (has('I') || has('J') || has('K'));
+        if (anyAxis || arcOnly) {
+          const nx = has('X') ? (st.abs ? w.X : st.x + w.X) : st.x;
+          const ny = has('Y') ? (st.abs ? w.Y : st.y + w.Y) : st.y;
+          const nz = has('Z') ? (st.abs ? w.Z : st.z + w.Z) : st.z;
+          const wasKnown = known();
+          if (has('X')) st.kx = true; if (has('Y')) st.ky = true; if (has('Z')) st.kz = true;
+          if (!wasKnown) { st.x = nx; st.y = ny; st.z = nz; }
+          else if (st.motion === 0) moveTo(nx, ny, nz, 0, i);
+          else if (st.motion === 1) moveTo(nx, ny, nz, 1, i);
+          else {
+            const cw = st.motion === 2;
+            if (has('R') && !(has('I') || has('J') || has('K'))) arcTo(nx, ny, nz, cw, null, w.R, i);
+            else {
+              ijkCount++;
+              const off = [w.I || 0, w.J || 0, w.K || 0];
+              const cen = st.arcAbs ? [has('I') ? w.I : st.x, has('J') ? w.J : st.y, has('K') ? w.K : st.z]
+                : [st.x + off[0], st.y + off[1], st.z + off[2]];
+              arcTo(nx, ny, nz, cw, cen, null, i);
+            }
+          }
+        }
+      }
+      for (const mm of ms) if (mm === 5 || mm === 30 || mm === 2) st.spOn = false;
+      return toolChanged;
+    }
+
+    // ---------- Siemens Sinumerik ----------
+    const SIE_RE = new RegExp('(?<![A-Z_$])(CR|AR|TURN|[GMTSFDXYZABCIJKH])\\s*(=)?\\s*(?:(AC|IC)\\s*\\(\\s*(' + NUM + ')\\s*\\)|(' + NUM + '))', 'g');
+    function parseSiemens(raw, i) {
+      let s = raw, comment = '';
+      let inStr = false, cut = -1;
+      for (let k = 0; k < s.length; k++) { const ch = s[k]; if (ch === '"') inStr = !inStr; else if (ch === ';' && !inStr) { cut = k; break; } }
+      if (cut >= 0) { comment = s.slice(cut + 1); s = s.slice(0, cut); }
+      s = s.trim().toUpperCase().replace(/^N\d+\s*/, '').replace(/^:\d+\s*/, '');
+      let toolChanged = false;
+      if (s && s[0] !== '%') toolChanged = execSiemens(s, i);
+      handleComment(comment, i, toolChanged);
+    }
+    function execSiemens(s, i) {
+      if (/^(PROC|DEF|IF|ELSE|ENDIF|WHILE|ENDWHILE|FOR|ENDFOR|LOOP|ENDLOOP|REPEAT|GOTO\w*|RET|STOPRE|EXTCALL|CALL|PCALL)\b/.test(s)) {
+        if (!/^(PROC|DEF|STOPRE|RET)\b/.test(s)) warn(i, 'Program flow (IF/GOTO/REPEAT/CALL) not evaluated'); return false;
+      }
+      if (/^(TRANS|ATRANS|ROT|AROT|SCALE|ASCALE|MIRROR|AMIRROR)\b/.test(s)) {
+        if (/[XYZ]/.test(s.replace(/^\w+/, ''))) warn(i, 'Frames (TRANS/ROT/SCALE/MIRROR) not applied'); return false;
+      }
+      if (/^\w+\s*=/.test(s) && !/^[GMTSFDXYZABCIJK]\s*=\s*[-+.\d"A(]/.test(s)) return false;
+      let toolChanged = false;
+      const tm = s.match(/\bT\s*=\s*"([^"]*)"/);
+      if (tm) { selectTool(tm[1] || '?', i, false); s = s.replace(tm[0], ' '); if (!hasM6) toolChanged = true; }
+      const wp = s.match(/WORKPIECE\s*\(([^)]*)\)/);
+      if (wp) {
+        const a = wp[1].split(',').map(v => parseFloat(v));
+        if (/BOX/.test(wp[1]) && a.length >= 12 && [5, 6, 8, 9, 10, 11].every(k => isFinite(a[k])))
+          stock = { min: [Math.min(a[8], a[10]), Math.min(a[9], a[11]), Math.min(a[5], a[6])], max: [Math.max(a[8], a[10]), Math.max(a[9], a[11]), Math.max(a[5], a[6])] };
+      }
+      let cyc = null, cycMcall = false;
+      const cm = s.match(/(MCALL\s*)?CYCLE(\d+)\s*\(([^)]*)\)/);
+      if (cm) {
+        const num = parseInt(cm[2], 10), a = cm[3].split(',').map(v => parseFloat(v));
+        if ((num >= 81 && num <= 89) || num === 840 || num === 830) {
+          cyc = { num, rtp: a[0], rfp: a[1] || 0, sdis: a[2], dp: a[3], dpr: a[4], dtb: (num === 82 || num === 85 || num === 86 || num === 88 || num === 89) ? a[5] : NaN, ffr: num === 85 ? a[6] : NaN, rff: num === 85 ? a[7] : NaN };
+          if (num === 83) { cyc.dtb = a[8]; cyc.fdep = a[5]; cyc.fdpr = a[6]; cyc.dam = a[7]; cyc.vari = a[11]; }
+          if (!isFinite(a[1])) cyc.rfp = 0;
+        } else if (num !== 832 && num !== 800) warn(i, 'Siemens CYCLE' + num + ' not simulated');
+        else if (num === 800) warn(i, 'CYCLE800 swivel plane not applied');
+        cycMcall = !!cm[1];
+        s = s.replace(cm[0], ' ');
+      } else if (/\bMCALL\b/.test(s)) { st.mcall = null; s = s.replace(/\bMCALL\b/, ' '); }
+      if (/\b(HOLES1|HOLES2|CYCLE801|CYCLE802|POCKET\d|SLOT\d|LONGHOLE|CYCLE61|CYCLE62|CYCLE63|CYCLE64)\b/.test(s)) warn(i, 'Siemens pattern / pocket cycles not simulated');
+      if (/\bCIP\b|\bCT\b/.test(s)) warn(i, 'CIP / CT circles not simulated');
+      s = s.replace(/"[^"]*"/g, ' ').replace(/\b(?!AC\b|IC\b)[A-Z_][A-Z0-9_]*\s*\([^)]*\)/g, ' ');
+      const supa = /\b(SUPA|G153)\b/.test(s);
+      if (/(?<![A-Z_])[XYZF]\s*=\s*[A-Z$(]/.test(s.replace(/=\s*(AC|IC)\s*\(/g, '=0'))) warn(i, 'Parametric expressions not evaluated');
+      const w = {}, wm = {}, gs = [], ms = [];
+      let m; SIE_RE.lastIndex = 0;
+      while ((m = SIE_RE.exec(s))) {
+        const L = m[1], mode = m[3], v = parseFloat(m[4] !== undefined ? m[4] : m[5]);
+        if (L === 'G') gs.push(Math.round(v));
+        else if (L === 'M') ms.push(Math.round(v));
+        else { w[L] = v; if (mode) wm[L] = mode; }
+      }
+      let dwell = false, machine = supa;
+      for (const g of gs) {
+        switch (g) {
+          case 0: case 1: case 2: case 3: st.motion = g; break;
+          case 4: dwell = true; break;
+          case 17: case 18: case 19: st.plane = g; break;
+          case 70: case 700: st.units = 'in'; break;
+          case 71: case 710: st.units = 'mm'; break;
+          case 90: st.abs = true; break;
+          case 91: st.abs = false; break;
+          case 94: st.feedMode = 94; break;
+          case 95: st.feedMode = 95; break;
+          case 41: case 42: warn(i, 'Cutter radius compensation (G41/G42) not applied: programmed path shown'); break;
+          case 53: case 153: machine = true; break;
+          case 74: case 75: machine = true; break;
+          case 33: case 331: case 332: warn(i, 'Thread cutting (G33/G331) not simulated'); break;
+        }
+      }
+      if (w.AR !== undefined) warn(i, 'Arc by opening angle (AR=) not simulated');
+      if (w.F !== undefined && !dwell) st.f = w.F;
+      if (w.S !== undefined && !dwell) st.s = w.S;
+      if (w.T !== undefined) { selectTool('T' + Math.round(w.T), i, false); if (!hasM6) toolChanged = true; }
+      for (const mm of ms) {
+        if (mm === 3 || mm === 4) st.spOn = true;
+        else if (mm === 6) { activateTool(st.nextTool || st.toolIdx, i); toolChanged = true; }
+      }
+      const has = k => w[k] !== undefined;
+      const off = mm => { for (const x of ms) if (x === 5 || x === 30 || x === 2 || x === 17) st.spOn = false; };
+      if (dwell) { if (w.F !== undefined) dwellT(w.F, i); else if (w.S !== undefined && st.s > 0) dwellT(w.S / st.s * 60, i); off(); return toolChanged; }
+      if (machine) { if (has('Z')) homeZMove(i); if (has('X') || has('Y')) warn(i, 'X/Y reference or machine moves not simulated'); off(); return toolChanged; }
+      const coord = (L, cur) => {
+        if (!has(L)) return cur;
+        const mode = wm[L];
+        if (mode === 'AC') return w[L];
+        if (mode === 'IC') return cur + w[L];
+        return st.abs ? w[L] : cur + w[L];
+      };
+      const anyAxis = has('X') || has('Y') || has('Z');
+      const arcOnly = (st.motion === 2 || st.motion === 3) && (has('I') || has('J') || has('K'));
+      let moved = false;
+      if (anyAxis || arcOnly) {
+        const nx = coord('X', st.x), ny = coord('Y', st.y), nz = coord('Z', st.z);
+        const wasKnown = known();
+        if (has('X')) st.kx = true; if (has('Y')) st.ky = true; if (has('Z')) st.kz = true;
+        if (!wasKnown) { st.x = nx; st.y = ny; st.z = nz; }
+        else if (st.motion === 0) moveTo(nx, ny, nz, 0, i);
+        else if (st.motion === 1) moveTo(nx, ny, nz, 1, i);
+        else {
+          const cw = st.motion === 2;
+          if (has('CR')) arcTo(nx, ny, nz, cw, null, w.CR, i);
+          else {
+            if (has('TURN') && w.TURN > 0) warn(i, 'Multi-turn helix (TURN=) drawn as one turn');
+            const cc = (L, cur) => !has(L) ? cur : (wm[L] === 'AC' ? w[L] : cur + w[L]);
+            arcTo(nx, ny, nz, cw, [cc('I', st.x), cc('J', st.y), cc('K', st.z)], null, i);
+          }
+        }
+        moved = true;
+      }
+      if (cyc) { if (cycMcall) st.mcall = cyc; else siemensCycle(cyc, i); }
+      else if (moved && st.mcall) siemensCycle(st.mcall, i);
+      off();
+      return toolChanged;
+    }
+
+    // ---------- Heidenhain TNC (Klartext) ----------
+    const HCOORD = new RegExp('(?<![A-Z])(I?)([XYZABC])\\s*(' + NUM + ')', 'g');
+    function parseHeid(raw, i) {
+      let s = raw.replace(/^\s*\d+\s*/, '');
+      let comment = '';
+      if (/^\s*\*/.test(s)) { handleComment(s.replace(/^\s*\*\s*-?/, ''), i, false); return; }
+      const sc = s.indexOf(';');
+      if (sc >= 0) { comment = s.slice(sc + 1); s = s.slice(0, sc); }
+      s = s.replace(/~\s*$/, '').trim().toUpperCase();
+      let toolChanged = false;
+      if (s) toolChanged = execHeid(s, i);
+      handleComment(comment, i, toolChanged);
+    }
+    function coordsOf(s) {
+      const r = {}; let m; HCOORD.lastIndex = 0;
+      while ((m = HCOORD.exec(s))) r[m[2]] = { v: parseFloat(m[3]), inc: m[1] === 'I' };
+      return r;
+    }
+    function execHeid(s, i) {
+      let m;
+      if ((m = s.match(/^BEGIN\s+PGM\s+\S+\s+(MM|INCH)/))) { st.units = m[1] === 'INCH' ? 'in' : 'mm'; return false; }
+      if (/^END\s+PGM/.test(s)) return false;
+      if (/^BLK\s+FORM\s+0\.1/.test(s)) { const c = coordsOf(s); stock = stock || { min: [0, 0, 0], max: [0, 0, 0] }; ['X', 'Y', 'Z'].forEach((k, j) => { if (c[k]) stock.min[j] = c[k].v; }); return false; }
+      if (/^BLK\s+FORM\s+0\.2/.test(s)) { const c = coordsOf(s); stock = stock || { min: [0, 0, 0], max: [0, 0, 0] }; ['X', 'Y', 'Z'].forEach((k, j) => { if (c[k]) stock.max[j] = c[k].inc ? stock.min[j] + c[k].v : c[k].v; }); return false; }
+      if (/^TOOL\s+CALL/.test(s)) {
+        const tm = s.match(/^TOOL\s+CALL\s+(?:"([^"]*)"|(\d+))?/);
+        const label = tm && (tm[1] || tm[2]) ? (tm[1] ? tm[1] : 'T' + parseInt(tm[2], 10)) : null;
+        if (label) selectTool(label, i, true);
+        const ax = s.match(/^TOOL\s+CALL\s+(?:"[^"]*"|\d+)?\s*([XYZ])\b/);
+        if (ax) st.plane = ax[1] === 'Z' ? 17 : ax[1] === 'Y' ? 18 : 19;
+        const sm = s.match(/(?<![A-Z])S\s*(\d*\.?\d+)/); if (sm) st.s = parseFloat(sm[1]);
+        const fm = s.match(/(?<![A-Z])F\s*(\d*\.?\d+)/); if (fm) { st.f = parseFloat(fm[1]); st.toolF = st.f; }
+        return !!label;
+      }
+      if (/^TOOL\s+DEF/.test(s)) return false;
+      if ((m = s.match(/^CYCL\s+DEF\s+(\d+)(\.\d+)?/))) {
+        if (m[2]) { warn(i, 'Old-style Heidenhain cycles (CYCL DEF n.x) not simulated'); st.hcyc = null; return false; }
+        st.hcyc = { num: parseInt(m[1], 10), q: {} };
+        const qre = /Q(\d+)\s*=\s*([-+]?(?:\d+\.?\d*|\.\d+))/g; let q;
+        while ((q = qre.exec(s))) st.hcyc.q[q[1]] = parseFloat(q[2]);
+        return false;
+      }
+      if ((m = s.match(/^Q(\d+)\s*=\s*([-+]?(?:\d+\.?\d*|\.\d+))\s*$/))) { if (st.hcyc) st.hcyc.q[m[1]] = parseFloat(m[2]); return false; }
+      if (/^CYCL\s+CALL/.test(s)) {
+        if (/\bPAT\b/.test(s)) { warn(i, 'CYCL CALL PAT (point tables) not simulated'); return false; }
+        if (/\bPOS\b/.test(s)) {
+          const c = coordsOf(s);
+          const nx = c.X ? (c.X.inc ? st.x + c.X.v : c.X.v) : st.x, ny = c.Y ? (c.Y.inc ? st.y + c.Y.v : c.Y.v) : st.y;
+          moveTo(nx, ny, st.z, 0, i);
+        }
+        heidCycle(i); return false;
+      }
+      if (/^(LBL|CALL\s+LBL|CALL\s+PGM|FN\s*\d|FUNCTION|PLANE|TCH\s+PROBE|SEL|STOP|APPR|DEP|LP|CP|CTP|RND|CHF|D\d+|Q\d+)/.test(s)) {
+        if (/^CALL\s+(LBL|PGM)/.test(s)) warn(i, 'Label / program calls not expanded');
+        else if (/^(RND|CHF)/.test(s)) warn(i, 'RND/CHF corner blocks not drawn');
+        else if (/^(LP|CP|CTP)/.test(s)) warn(i, 'Polar-coordinate blocks (LP/CP/CTP) not simulated');
+        else if (/^(APPR|DEP)/.test(s)) warn(i, 'APPR/DEP approach blocks not simulated');
+        else if (/^PLANE/.test(s) && !/RESET/.test(s)) warn(i, 'Tilted working plane (PLANE) not applied');
+        else if (/^(FN|Q\d+|D\d+)/.test(s)) warn(i, 'Q-parameter programming not evaluated');
+        return false;
+      }
+      const kw = s.match(/^(CC|CR|CT|C|L)\b/);
+      const ms = []; let mm; const mre = /(?<![A-Z])M\s*(\d+)/g;
+      while ((mm = mre.exec(s))) ms.push(parseInt(mm[1], 10));
+      if (!kw) {
+        for (const x of ms) { if (x === 3 || x === 4 || x === 13 || x === 14) st.spOn = true; if (x === 5 || x === 30 || x === 2) st.spOn = false; }
+        return false;
+      }
+      const k = kw[1];
+      const body = s.slice(k.length);
+      const fm = body.match(/(?<![A-Z])F\s*(MAX|AUTO|[-+]?(?:\d+\.?\d*|\.\d+))/);
+      let rapid = false;
+      if (fm) { if (fm[1] === 'MAX') rapid = true; else if (fm[1] === 'AUTO') st.f = st.toolF; else st.f = parseFloat(fm[1]); }
+      if (/\bR[LR]\b/.test(body)) warn(i, 'Cutter radius compensation (RL/RR) not applied: programmed path shown');
+      for (const x of ms) if (x === 3 || x === 4 || x === 13 || x === 14) st.spOn = true;
+      const c = coordsOf(body);
+      const tgt = (L, cur) => c[L] ? (c[L].inc ? cur + c[L].v : c[L].v) : cur;
+      if (k === 'CC') {
+        const [a, b] = planeAxes(); const cur = [st.x, st.y, st.z]; const names = ['X', 'Y', 'Z'];
+        const cc = cur.slice();
+        if (c[names[a]] || c[names[b]]) { cc[a] = tgt(names[a], cur[a]); cc[b] = tgt(names[b], cur[b]); }
+        st.cc = cc;
+      } else {
+        const nx = tgt('X', st.x), ny = tgt('Y', st.y), nz = tgt('Z', st.z);
+        const anyAxis = c.X || c.Y || c.Z;
+        const machine = ms.includes(91) || ms.includes(92);
+        const wasKnown = known();
+        if (k === 'L') {
+          if (machine && c.Z && !c.X && !c.Y) homeZMove(i);
+          else if (anyAxis) {
+            if (c.X) st.kx = true; if (c.Y) st.ky = true; if (c.Z) st.kz = true;
+            if (!wasKnown) { st.x = nx; st.y = ny; st.z = nz; } else moveTo(nx, ny, nz, rapid ? 0 : 1, i);
+          }
+        } else if (k === 'C' || k === 'CR' || k === 'CT') {
+          if (rapid) warn(i, 'FMAX on a circular block: drawn at feed');
+          const dr = body.match(/DR\s*([+-])/);
+          const cw = dr ? dr[1] === '-' : false;
+          if (!wasKnown) { st.x = nx; st.y = ny; st.z = nz; }
+          else if (k === 'C') {
+            if (!st.cc) warn(i, 'Circle C without CC: centre assumed at origin');
+            arcTo(nx, ny, nz, cw, st.cc || [0, 0, 0], null, i);
+          } else if (k === 'CR') {
+            const rm = body.match(/(?<![A-Z])R\s*([-+]?(?:\d+\.?\d*|\.\d+))/);
+            if (!rm) { warn(i, 'CR without radius'); moveTo(nx, ny, nz, 1, i); }
+            else arcTo(nx, ny, nz, cw, null, parseFloat(rm[1]), i);
+          } else {
+            const [a, b] = planeAxes(); const p0 = [st.x, st.y, st.z], p1 = [nx, ny, nz];
+            const t = st.lastDir;
+            if (!t) { warn(i, 'CT without previous direction drawn as line'); moveTo(nx, ny, nz, 1, i); }
+            else {
+              const d = [p1[a] - p0[a], p1[b] - p0[b]], n = [-t[1], t[0]];
+              const dn = d[0] * n[0] + d[1] * n[1];
+              if (Math.abs(dn) < 1e-9) moveTo(nx, ny, nz, 1, i);
+              else {
+                const rho = (d[0] * d[0] + d[1] * d[1]) / (2 * dn);
+                const cen = p0.slice(); cen[a] = p0[a] + n[0] * rho; cen[b] = p0[b] + n[1] * rho;
+                arcTo(nx, ny, nz, rho < 0, cen, null, i);
+              }
+            }
+          }
+          if (c.X) st.kx = true; if (c.Y) st.ky = true; if (c.Z) st.kz = true;
+        }
+      }
+      if (ms.includes(99)) heidCycle(i);
+      if (ms.includes(89)) warn(i, 'Modal cycle call M89 treated as single call');
+      if (ms.includes(89)) heidCycle(i);
+      for (const x of ms) if (x === 5 || x === 30 || x === 2) st.spOn = false;
+      return false;
+    }
+
+    const exec = dialect === 'heidenhain' ? parseHeid : dialect === 'siemens' ? parseSiemens : parseISO;
+    let arcCount = 0, ijkCount = 0;
+    for (let i = 0; i < N; i++) {
+      try { exec(lines[i], i); } catch (e) { warn(i, 'Parser error: ' + e.message); }
+      lnX[i] = st.x; lnY[i] = st.y; lnZ[i] = known() ? st.z : NaN;
+      if (!known()) lnX[i] = lnY[i] = NaN;
+      lnF[i] = st.f; lnS[i] = st.spOn ? st.s : 0; lnT[i] = st.toolIdx; lnM[i] = st.cycle || st.mcall ? 9 : st.motion;
+    }
+
+    if (st.g20Line >= 0) {
+      let mx = 0, fmax = 0;
+      for (let k = 0; k < P.length; k += 3) if (Math.abs(P[k]) > mx) mx = Math.abs(P[k]);
+      for (let k = 0; k < P.length; k += 3) if (Math.abs(P[k + 1]) > mx) mx = Math.abs(P[k + 1]);
+      for (const f of SF) if (f > fmax) fmax = f;
+      if (mx > 60 || fmax > 400) warn(st.g20Line, 'Inch mode (G20) but values look metric (coordinates up to ' + Math.round(mx) + ', F up to ' + Math.round(fmax) + '): check the postprocessor units');
+    }
+    const n = SL.length;
+    const pos = new Float32Array(P);
+    const len = new Float32Array(n);
+    const bbox = { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] };
+    const cutBox = { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] };
+    for (let k = 0; k < n; k++) {
+      const o = k * 6;
+      len[k] = SA[k] >= 0 ? SA[k] : Math.hypot(P[o + 3] - P[o], P[o + 4] - P[o + 1], P[o + 5] - P[o + 2]);
+      for (let j = 0; j < 3; j++) {
+        const a = P[o + j], b = P[o + 3 + j];
+        const lo = Math.min(a, b), hi = Math.max(a, b);
+        if (lo < bbox.min[j]) bbox.min[j] = lo; if (hi > bbox.max[j]) bbox.max[j] = hi;
+        if (ST[k] !== 0) { if (lo < cutBox.min[j]) cutBox.min[j] = lo; if (hi > cutBox.max[j]) cutBox.max[j] = hi; }
+      }
+    }
+    if (!n) { bbox.min = [-50, -50, -10]; bbox.max = [50, 50, 10]; }
+    if (!isFinite(cutBox.min[0])) { cutBox.min = bbox.min.slice(); cutBox.max = bbox.max.slice(); }
+    return {
+      dialect, units: st.units, nLines: N, n, homeZ,
+      pos, len, line: new Int32Array(SL), type: new Uint8Array(ST), feed: new Float32Array(SF),
+      spindle: new Float32Array(SS), tool: new Uint16Array(STL), dwell: new Float32Array(SD),
+      lineFirst, lineCount, ln: { x: lnX, y: lnY, z: lnZ, f: lnF, s: lnS, t: lnT, m: lnM },
+      tools, warnings: [...warnMap.values()], stock, bbox, cutBox, arcCount, ijkCount
+    };
+  }
+
+  // ---------- word editing (F / S values) that preserves formatting ----------
+  function fmtLike(v, orig) {
+    const plus = /^\+/.test(orig);
+    const dot = orig.indexOf('.');
+    let out;
+    if (dot < 0) out = String(Math.round(v));
+    else {
+      const dec = orig.length - dot - 1;
+      out = dec === 0 ? Math.round(v) + '.' : (+v.toFixed(Math.max(dec, 0))).toFixed(dec);
+      if (/^[-+]?\./.test(orig) && Math.abs(v) < 1) out = out.replace(/^(-?)0\./, '$1.');
+    }
+    if (plus && v >= 0) out = '+' + out;
+    return out;
+  }
+  function splitCode(line, dialect) {
+    // returns array of [text, isCode]
+    if (dialect === 'heidenhain') {
+      if (/^\s*\d*\s*\*/.test(line)) return [[line, false]];
+      const k = line.indexOf(';'); return k < 0 ? [[line, true]] : [[line.slice(0, k), true], [line.slice(k), false]];
+    }
+    if (dialect === 'siemens') {
+      const parts = []; let cur = '', inStr = false;
+      for (let k = 0; k < line.length; k++) {
+        const ch = line[k];
+        if (ch === ';' && !inStr) { parts.push([cur, true]); parts.push([line.slice(k), false]); return parts; }
+        if (ch === '"') { if (!inStr) { parts.push([cur, true]); cur = ''; } else { parts.push([cur + ch, false]); cur = ''; inStr = false; continue; } inStr = true; }
+        cur += ch;
+      }
+      parts.push([cur, !inStr]); return parts;
+    }
+    const parts = []; let cur = '';
+    for (let k = 0; k < line.length; k++) {
+      const ch = line[k];
+      if (ch === ';') { parts.push([cur, true]); parts.push([line.slice(k), false]); return parts; }
+      if (ch === '(') { parts.push([cur, true]); const e = line.indexOf(')', k); const end = e < 0 ? line.length : e + 1; parts.push([line.slice(k, end), false]); k = end - 1; cur = ''; continue; }
+      cur += ch;
+    }
+    parts.push([cur, true]); return parts;
+  }
+  // letter: 'F' or 'S'; fn(value)->newValue|null; linePred(i)->bool
+  function editWords(text, dialect, letter, fn, linePred) {
+    const lines = text.split('\n');
+    const re = letter === 'F'
+      ? (dialect === 'heidenhain' ? /(^|[^A-Z_])(F|Q20[678]|Q25[34])(\s*=?\s*)([-+]?(?:\d+\.?\d*|\.\d+))/gi : /(^|[^A-Z_])(F)(\s*=?\s*)([-+]?(?:\d+\.?\d*|\.\d+))/gi)
+      : /(^|[^A-Z_])(S)(\s*=?\s*)([-+]?(?:\d+\.?\d*|\.\d+))(?!\s*=)/gi;
+    let changed = 0, linesChanged = 0;
+    for (let i = 0; i < lines.length; i++) {
+      if (!linePred(i)) continue;
+      const line = lines[i];
+      if (dialect !== 'heidenhain' && letter === 'F' && /G0*4(?!\d)/i.test(line.replace(/\([^)]*\)/g, ''))) continue;
+      const parts = splitCode(line, dialect);
+      let did = false;
+      const outLine = parts.map(([t, code]) => {
+        if (!code) return t;
+        if (dialect === 'heidenhain' && letter === 'S' && !/TOOL\s+CALL/i.test(t)) return t;
+        return t.replace(re, (all, pre, L, sep, num) => {
+          if (dialect !== 'heidenhain' && dialect !== 'siemens' && sep.includes('=')) return all;
+          const v = parseFloat(num), nv = fn(v);
+          if (nv == null || !isFinite(nv) || Math.abs(nv - v) < 1e-9) return all;
+          did = true; changed++;
+          return pre + L + sep + fmtLike(nv, num);
+        });
+      }).join('');
+      if (did) { lines[i] = outLine; linesChanged++; }
+    }
+    return { text: lines.join('\n'), changed, linesChanged };
+  }
+
+  return { parse, detectDialect, editWords, fmtLike, toolHints };
+})();
+
+
+// ===== SAMPLE PROGRAMS: one part, posted for three controllers =====
+const SAMPLES = (() => {
+  'use strict';
+  const r3 = v => Math.round(v * 1000) / 1000;
+  const fmt = {
+    iso: v => { const s = String(r3(v)); return s.includes('.') ? s : s + '.'; },
+    siemens: v => String(r3(v)),
+    heidenhain: v => { const s = String(r3(v)); return v >= 0 ? '+' + s : s; }
+  };
+
+  function isoEmitter() {
+    const out = []; let n = 10, lastG = null, lastF = null, pos = [0, 0, 0];
+    const f = fmt.iso;
+    const L = s => { out.push('N' + n + ' ' + s); n += 5; };
+    const C = s => out.push('(' + s + ')');
+    const axes = (x, y, z) => {
+      let s = '';
+      if (x != null && r3(x) !== r3(pos[0])) s += ' X' + f(x);
+      if (y != null && r3(y) !== r3(pos[1])) s += ' Y' + f(y);
+      if (z != null && r3(z) !== r3(pos[2])) s += ' Z' + f(z);
+      if (x != null) pos[0] = x; if (y != null) pos[1] = y; if (z != null) pos[2] = z;
+      return s;
+    };
+    const g = c => { const s = c === lastG ? '' : c + ' '; lastG = c; return s; };
+    const fw = F => { if (F === lastF) return ''; lastF = F; return ' F' + f(F); };
+    return {
+      out,
+      begin(name) { out.push('%', 'O1001 (' + name + ')', '(SAMPLE PROGRAM - FANUC / HAAS STYLE POST)', '(MACHINE: 3-AXIS VMC  UNITS: MM)'); L('G90 G94 G17 G21 G40 G49 G80'); L('G28 G91 Z0.'); L('G90'); },
+      tool(t) {
+        if (t.first !== true) { L('M5 M9'); L('G28 G91 Z0.'); L('G90'); }
+        pos = [NaN, NaN, NaN];
+        C('T' + t.n + ' D=' + f(t.d) + ' CR=0. - ' + t.flutes + 'FL ' + t.name);
+        L('T' + t.n + ' M6'); L('S' + t.s + ' M3'); lastG = null; lastF = null;
+      },
+      spindle(s) { L('S' + s + ' M3'); },
+      start(x, y, z, t) { L('G54 G0' + axes(x, y)); L('G43' + axes(null, null, z) + ' H' + t.n + ' M8'); lastG = 'G0'; },
+      rapid(x, y, z) { const a = axes(x, y, z); if (a) L(g('G0') + a.trim()); },
+      feed(x, y, z, F) { const a = axes(x, y, z); if (a) L(g('G1') + a.trim() + fw(F)); },
+      arc(cw, x, y, z, cx, cy, F) {
+        const i = cx - pos[0], j = cy - pos[1];
+        let a = axes(x, y, z);
+        if (!a) a = ' X' + f(x) + ' Y' + f(y);
+        L(g(cw ? 'G2' : 'G3') + a.trim() + ' I' + f(i) + ' J' + f(j) + fw(F));
+      },
+      helix(cx, cy, r, z0, z1, turns, F) {
+        for (let k = 1; k <= turns; k++) this.arc(false, cx + r, cy, z0 + (z1 - z0) * k / turns, cx, cy, F);
+      },
+      drill(holes, d) {
+        const [x0, y0] = holes[0]; axes(x0, y0);
+        L('G0 G98 G83 X' + f(x0) + ' Y' + f(y0) + ' Z' + f(d.z) + ' R' + f(d.r) + ' Q' + f(d.q) + ' F' + f(d.f));
+        for (let k = 1; k < holes.length; k++) { L('X' + f(holes[k][0]) + ' Y' + f(holes[k][1])); pos[0] = holes[k][0]; pos[1] = holes[k][1]; }
+        L('G80'); lastG = null; lastF = null;
+      },
+      end() { L('M5 M9'); L('G28 G91 Z0.'); L('G90'); L('M30'); out.push('%'); }
+    };
+  }
+
+  function mahoEmitter() {
+    const out = []; let n = 1, lastG = null, lastF = null, pos = [0, 0, 0];
+    const f = fmt.siemens;
+    const L = s => { out.push('N' + n + ' ' + s); n += 1; };
+    const axes = (x, y, z) => {
+      let s = '';
+      if (x != null && r3(x) !== r3(pos[0])) s += ' X' + f(x);
+      if (y != null && r3(y) !== r3(pos[1])) s += ' Y' + f(y);
+      if (z != null && r3(z) !== r3(pos[2])) s += ' Z' + f(z);
+      if (x != null) pos[0] = x; if (y != null) pos[1] = y; if (z != null) pos[2] = z;
+      return s;
+    };
+    const g = c => { const s = c === lastG ? '' : c + ' '; lastG = c; return s; };
+    const fw = F => { if (F === lastF) return ''; lastF = F; return ' F' + f(F); };
+    return {
+      out,
+      begin(name) { out.push('% PM', 'N 1001'); L('(' + name + ')'); L('(SAMPLE PROGRAM - MAHO CNC 432 STYLE POST)'); L('G17 G90 G54'); },
+      tool(t) {
+        if (t.first !== true) { L('M9'); L('M5'); }
+        pos = [NaN, NaN, NaN];
+        L('(T' + t.n + ' ' + t.name + ' D' + t.d + ' ' + t.flutes + 'FL)');
+        L('S' + t.s + ' T' + t.n + ' M6'); L('M3'); lastG = null; lastF = null;
+      },
+      spindle(s) { L('S' + s + ' M3'); },
+      start(x, y, z) { L('G00' + axes(x, y, z) + ' M8'); lastG = 'G00'; },
+      rapid(x, y, z) { const a = axes(x, y, z); if (a) L(g('G00') + a.trim()); },
+      feed(x, y, z, F) { const a = axes(x, y, z); if (a) L(g('G01') + a.trim() + fw(F)); },
+      arc(cw, x, y, z, cx, cy, F) {
+        let a = axes(x, y, z);
+        if (!a) a = ' X' + f(x) + ' Y' + f(y);
+        L(g(cw ? 'G02' : 'G03') + a.trim() + ' I' + f(cx) + ' J' + f(cy) + fw(F));
+      },
+      helix(cx, cy, r, z0, z1, turns, F) {
+        for (let k = 1; k <= turns; k++) this.arc(false, cx + r, cy, z0 + (z1 - z0) * k / turns, cx, cy, F);
+      },
+      drill(holes, d) {
+        L('G00 Z' + f(d.r)); pos[2] = d.r;
+        L('G83 Y' + f(d.r) + ' Z' + f(d.z) + ' B' + f(d.ret - d.r) + ' I0.5 K' + f(d.q) + ' F' + f(d.f)); lastF = d.f;
+        for (const [x, y] of holes) { L('G79 X' + f(x) + ' Y' + f(y) + ' Z0'); pos[0] = x; pos[1] = y; }
+        pos[2] = d.ret; lastG = null;
+      },
+      end() { L('M9'); L('M5'); L('M30'); }
+    };
+  }
+
+  function siemensEmitter() {
+    const out = []; let n = 10, lastG = null, lastF = null, pos = [0, 0, 0];
+    const f = fmt.siemens;
+    const L = s => { out.push('N' + n + ' ' + s); n += 10; };
+    const axes = (x, y, z) => {
+      let s = '';
+      if (x != null && r3(x) !== r3(pos[0])) s += ' X' + f(x);
+      if (y != null && r3(y) !== r3(pos[1])) s += ' Y' + f(y);
+      if (z != null && r3(z) !== r3(pos[2])) s += ' Z' + f(z);
+      if (x != null) pos[0] = x; if (y != null) pos[1] = y; if (z != null) pos[2] = z;
+      return s;
+    };
+    const g = c => { const s = c === lastG ? '' : c + ' '; lastG = c; return s; };
+    const fw = F => { if (F === lastF) return ''; lastF = F; return ' F' + f(F); };
+    return {
+      out,
+      begin(name) {
+        out.push('; ' + name, '; SAMPLE PROGRAM - SINUMERIK 840D STYLE POST');
+        L('G17 G90 G94 G71 G40'); L('WORKPIECE(,"",,"BOX",112,0.5,-25,-80,-60,-40,60,40)'); L('G0 SUPA Z0 D0');
+      },
+      tool(t) {
+        if (t.first !== true) { L('M5 M9'); L('G0 SUPA Z0 D0'); }
+        pos = [NaN, NaN, NaN];
+        L('T="' + t.sname + '" ; D=' + f(t.d) + ' ' + t.flutes + 'FL ' + t.name);
+        L('M6'); L('D1'); L('S' + t.s + ' M3'); lastG = null; lastF = null;
+      },
+      spindle(s) { L('S' + s + ' M3'); },
+      start(x, y, z) { L('G54 G0' + axes(x, y)); L('G0' + axes(null, null, z) + ' M8'); L('G642 SOFT'); lastG = 'G0'; },
+      rapid(x, y, z) { const a = axes(x, y, z); if (a) L(g('G0') + a.trim()); },
+      feed(x, y, z, F) { const a = axes(x, y, z); if (a) L(g('G1') + a.trim() + fw(F)); },
+      arc(cw, x, y, z, cx, cy, F) {
+        let a = axes(x, y, z);
+        if (!a) a = ' X' + f(x) + ' Y' + f(y);
+        L(g(cw ? 'G2' : 'G3') + a.trim() + ' I=AC(' + f(cx) + ') J=AC(' + f(cy) + ')' + fw(F));
+      },
+      helix(cx, cy, r, z0, z1, turns, F) {
+        for (let k = 1; k <= turns; k++) this.arc(false, cx + r, cy, z0 + (z1 - z0) * k / turns, cx, cy, F);
+      },
+      drill(holes, d) {
+        L('F' + f(d.f)); lastF = d.f;
+        L('MCALL CYCLE83(' + f(d.ret) + ',0,' + f(d.r) + ',' + f(d.z) + ',,' + f(d.q) + ',,' + f(d.q) + ',0,0,1,0)');
+        for (const [x, y] of holes) { const a = axes(x, y); L('G0' + a); }
+        L('MCALL'); lastG = 'G0';
+      },
+      end() { L('M5 M9'); L('G0 SUPA Z0 D0'); L('M30'); }
+    };
+  }
+
+  function heidEmitter() {
+    const out = []; let n = 0, lastF = null, pos = [0, 0, 0], lastCC = null;
+    const f = fmt.heidenhain;
+    const L = s => { out.push(n + ' ' + s); n++; };
+    const axes = (x, y, z) => {
+      let s = '';
+      if (x != null && r3(x) !== r3(pos[0])) s += ' X' + f(x);
+      if (y != null && r3(y) !== r3(pos[1])) s += ' Y' + f(y);
+      if (z != null && r3(z) !== r3(pos[2])) s += ' Z' + f(z);
+      if (x != null) pos[0] = x; if (y != null) pos[1] = y; if (z != null) pos[2] = z;
+      return s;
+    };
+    const fw = F => { if (F === lastF) return ''; lastF = F; return ' F' + Math.round(F); };
+    return {
+      out,
+      begin(name) {
+        L('BEGIN PGM PLATE MM'); L('BLK FORM 0.1 Z X-60 Y-40 Z-25'); L('BLK FORM 0.2  X+60  Y+40  Z+0.5');
+        L(';' + name); L(';SAMPLE PROGRAM - HEIDENHAIN TNC STYLE POST');
+      },
+      tool(t) {
+        L('L Z+0 R0 FMAX M91'); pos[2] = 100;
+        L('TOOL CALL ' + t.n + ' Z S' + t.s + ' F' + Math.round(t.f || 1000) + ' ;' + t.name + ' D' + t.d + ' ' + t.flutes + 'FL');
+        lastF = t.f || 1000;
+      },
+      spindle(s) { L('TOOL CALL Z S' + s); },
+      start(x, y, z) { L('L' + axes(x, y) + ' R0 FMAX M3'); L('L' + axes(null, null, z) + ' R0 FMAX M8'); },
+      rapid(x, y, z) { const a = axes(x, y, z); if (a) L('L' + a + ' R0 FMAX'); },
+      feed(x, y, z, F) { const a = axes(x, y, z); if (a) L('L' + a + ' R0' + fw(F)); },
+      arc(cw, x, y, z, cx, cy, F) {
+        const key = r3(cx) + ',' + r3(cy);
+        if (key !== lastCC) { L('CC X' + f(cx) + ' Y' + f(cy)); lastCC = key; }
+        let a = axes(x, y, z); if (!a) a = ' X' + f(x) + ' Y' + f(y);
+        L('C' + a + ' DR' + (cw ? '-' : '+') + ' R0' + fw(F));
+      },
+      helix(cx, cy, r, z0, z1, turns, F) {
+        // TNC posts usually output helices as CP blocks; this post ramps linearly instead
+        const steps = turns * 2;
+        for (let k = 1; k <= steps; k++) this.feed(k % 2 ? cx - r : cx + r, cy, z0 + (z1 - z0) * k / steps, F);
+      },
+      drill(holes, d) {
+        L('CYCL DEF 200 DRILLING ~');
+        out.push('  Q200=+' + d.r + ' ;SET-UP CLEARANCE ~', '  Q201=' + d.z + ' ;DEPTH ~', '  Q206=+' + d.f + ' ;FEED RATE FOR PLNGNG ~',
+          '  Q202=+' + d.q + ' ;PLUNGING DEPTH ~', '  Q210=+0 ;DWELL TIME AT TOP ~', '  Q203=+0 ;SURFACE COORDINATE ~',
+          '  Q204=+' + (d.ret - 0) + ' ;2ND SET-UP CLEARANCE ~', '  Q211=+0 ;DWELL TIME AT DEPTH');
+        for (const [x, y] of holes) { const a = axes(x, y); L('L' + a + ' R0 FMAX M99'); }
+        pos[2] = d.ret;
+      },
+      end() { L('L Z+0 R0 FMAX M91'); L('M30'); L('END PGM PLATE MM'); }
+    };
+  }
+
+  // rounded rectangle loop starting/ending at (cx+hx, cy), CCW unless cw
+  function rrect(E, hx, hy, r, z, Fl, Fa, cw) {
+    const pts = cw
+      ? [['l', hx, -hy + r], ['a', hx - r, -hy, hx - r, -hy + r], ['l', -hx + r, -hy], ['a', -hx, -hy + r, -hx + r, -hy + r],
+         ['l', -hx, hy - r], ['a', -hx + r, hy, -hx + r, hy - r], ['l', hx - r, hy], ['a', hx, hy - r, hx - r, hy - r], ['l', hx, 0]]
+      : [['l', hx, hy - r], ['a', hx - r, hy, hx - r, hy - r], ['l', -hx + r, hy], ['a', -hx, hy - r, -hx + r, hy - r],
+         ['l', -hx, -hy + r], ['a', -hx + r, -hy, -hx + r, -hy + r], ['l', hx - r, -hy], ['a', hx, -hy + r, hx - r, -hy + r], ['l', hx, 0]];
+    for (const p of pts) {
+      if (p[0] === 'l') E.feed(p[1], p[2], z, Fl);
+      else E.arc(!!cw, p[1], p[2], z, p[3], p[4], Fa);
+    }
+  }
+
+  function build(E) {
+    const tools = [
+      { n: 1, name: 'FACE MILL', sname: 'FACE_MILL_D50', d: 50, flutes: 5, s: 1800, f: 1500, first: true },
+      { n: 2, name: 'FLAT END MILL', sname: 'EM_D10', d: 10, flutes: 3, s: 8000, f: 1200 },
+      { n: 3, name: 'DRILL', sname: 'DRILL_D8.5', d: 8.5, flutes: 2, s: 2500, f: 250 }
+    ];
+    E.begin('PLATE 120X80 - POCKET, PROFILE, 4 HOLES');
+    // OP1 facing
+    let t = tools[0]; E.tool(t); E.start(-90, -35, 15, t);
+    E.rapid(null, null, 2); E.feed(null, null, 0, 500);
+    E.feed(90, -35, 0, 1500); E.feed(90, 0, 0, 1500); E.feed(-90, 0, 0, 1500); E.feed(-90, 35, 0, 1500); E.feed(90, 35, 0, 1500);
+    E.rapid(null, null, 15);
+    // OP2 pocket 60x40 R8, depth 10, D10
+    t = tools[1]; E.tool(t); E.start(3, 0, 15, t);
+    E.rapid(null, null, 3); E.feed(null, null, 1, 300);
+    const levels = [-2.5, -5, -7.5, -10];
+    let ztop = 1;
+    for (const z of levels) {
+      E.helix(0, 0, 3, ztop, z, 2, 600);
+      for (let k = 3; k >= 0; k--) {
+        const hx = 25 - 4 * k, hy = 15 - 4 * k;
+        E.feed(hx, 0, z, 1200);
+        rrect(E, hx, hy, 3, z, 1200, 900, false);
+      }
+      E.feed(3, 0, z, 1200);
+      ztop = z + 0.5;
+    }
+    E.rapid(null, null, 15);
+    // finishing pass, higher spindle speed
+    E.spindle(9500);
+    E.rapid(15, 0, null); E.rapid(null, null, 2); E.feed(null, null, -10, 300);
+    E.feed(20, 0, -10, 800);
+    E.arc(false, 25, 5, -10, 20, 5, 800);
+    E.feed(25, 12, -10, 800);
+    E.arc(false, 22, 15, -10, 22, 12, 700); E.feed(-22, 15, -10, 800); E.arc(false, -25, 12, -10, -22, 12, 700);
+    E.feed(-25, -12, -10, 800); E.arc(false, -22, -15, -10, -22, -12, 700); E.feed(22, -15, -10, 800); E.arc(false, 25, -12, -10, 22, -12, 700);
+    E.feed(25, 5, -10, 800);
+    E.arc(false, 20, 10, -10, 20, 5, 800);
+    E.rapid(null, null, 15);
+    // OP3 outside profile, climb (CW), two depths
+    E.spindle(8000);
+    E.rapid(75, 0, null); E.rapid(null, null, 2);
+    for (const z of [-4, -8]) {
+      E.feed(75, 0, z, 400);
+      E.feed(63, 0, z, 1000);
+      rrect(E, 63, 43, 11, z, 1000, 850, true);
+      E.feed(75, 0, z, 1000);
+    }
+    E.rapid(null, null, 15);
+    // OP4 drilling
+    t = tools[2]; E.tool(t); E.start(-48, -28, 15, t);
+    E.drill([[-48, -28], [48, -28], [48, 28], [-48, 28]], { z: -20, r: 2, q: 3, f: 250, ret: 15 });
+    E.end();
+    return E.out.join('\n');
+  }
+
+  return {
+    iso: () => build(isoEmitter()),
+    siemens: () => build(siemensEmitter()),
+    heidenhain: () => build(heidEmitter()),
+    maho: () => build(mahoEmitter())
+  };
+})();
+
+
+{
+'use strict';
+const $ = id => document.getElementById(id);
+const LH = 20;
+const ta = $('code'), hlEl = $('hl'), gutIn = $('gutIn'), bandsEl = $('bands');
+const vp = $('vp'), cvU = $('under'), cvG = $('gl'), cvO = $('over');
+const ctxU = cvU.getContext('2d'), ctxO = cvO.getContext('2d');
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// ---------------- state ----------------
+let R = null, fileName = 'PLATE_FANUC.nc', dialectPick = 'auto', arcPick = 'auto', mode = 'feed';
+let showRapids = true, showGrid = true, showStock = true;
+let selLine = -1, selA = -1, selB = -1, hoverSeg = -1, isoKey = null;
+let rapidRate = 10000, stockTop = 0;
+let segTime = new Float32Array(0), cum = new Float64Array(1), total = 0;
+let segKey = [], groups = [], keyColor = new Map();
+let undoStack = [], textDirty = false, parseTimer = 0;
+let linesCache = null, startsCache = null;
+let play = { on: false, t: 0, full: true, speed: 50, last: 0 };
+const toolOverride = new Map(); // label -> {dia, flutes}
+
+function toast(m) { const t = $('toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('show'), 2600); }
+const fmtT = min => { if (!isFinite(min)) return '–'; const s = Math.round(min * 60); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), ss = s % 60; return h ? `${h}:${String(m).padStart(2, '0')}:${String(ss).padStart(2, '0')}` : `${m}:${String(ss).padStart(2, '0')}`; };
+const fmtN = (v, d = 1) => !isFinite(v) ? '–' : Math.abs(v) >= 1000 ? Math.round(v).toLocaleString('en-US') : (+v.toFixed(d)).toString();
+const U = () => (R && R.units === 'in') ? 'in' : 'mm';
+
+// ---------------- editor ----------------
+function lines() { if (!linesCache) linesCache = ta.value.split('\n'); return linesCache; }
+function starts() {
+  if (!startsCache) { const v = ta.value, a = [0]; for (let i = 0; i < v.length; i++) if (v.charCodeAt(i) === 10) a.push(i + 1); startsCache = a; }
+  return startsCache;
+}
+function lineOf(off) { const a = starts(); let lo = 0, hi = a.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (a[m] <= off) lo = m; else hi = m - 1; } return lo; }
+const TOK = /("[^"]*")|\b(TOOL CALL|TOOL DEF|CYCL DEF|CYCL CALL|BLK FORM|BEGIN PGM|END PGM|CALL LBL|LBL|FMAX|FAUTO|MCALL|CYCLE\d+|WORKPIECE|SUPA|SOFT)\b|(?<![A-Z_])(Q\d+|CR|[A-Z])(\s*=?\s*(?:(?:AC|IC)\s*\(\s*)?[-+]?(?:\d+\.?\d*|\.\d+)\)?)/gi;
+const CLS = { G: 'g', M: 'm', F: 'f', S: 's', T: 't', N: 'n', X: 'a', Y: 'a', Z: 'a', A: 'a', B: 'a', C: 'a', U: 'a', V: 'a', W: 'a', I: 'r', J: 'r', K: 'r', R: 'r', CR: 'r' };
+function hlCode(code) {
+  let out = '', last = 0, m; TOK.lastIndex = 0;
+  while ((m = TOK.exec(code))) {
+    out += esc(code.slice(last, m.index));
+    if (m[1]) out += `<span class="t-str">${esc(m[1])}</span>`;
+    else if (m[2]) out += `<span class="t-g">${esc(m[2])}</span>`;
+    else { const L = m[3].toUpperCase(); const c = L[0] === 'Q' && L.length > 1 ? 'q' : (CLS[L] || 'o'); out += `<span class="t-${c}">${esc(m[3] + m[4])}</span>`; }
+    last = TOK.lastIndex;
+  }
+  return out + esc(code.slice(last));
+}
+function hl(line) {
+  const d = R ? R.dialect : 'iso';
+  let pre = '', code = line, com = '';
+  if (d === 'heidenhain') {
+    const m = code.match(/^(\s*\d+\s+)?(\*.*)$/); if (m) return (m[1] ? `<span class="t-n">${esc(m[1])}</span>` : '') + `<span class="t-c">${esc(m[2])}</span>`;
+    const k = code.indexOf(';'); if (k >= 0) { com = code.slice(k); code = code.slice(0, k); }
+    const b = code.match(/^(\s*\d+\s+)(L|C|CC|CR|CT)(?=\s|$)/);
+    if (b) { pre = `<span class="t-n">${esc(b[1])}</span><span class="t-g">${b[2]}</span>`; code = code.slice(b[0].length); }
+    else { const n = code.match(/^\s*\d+\s+/); if (n) { pre = `<span class="t-n">${esc(n[0])}</span>`; code = code.slice(n[0].length); } }
+  } else if (d === 'siemens') {
+    let inS = false; for (let k = 0; k < code.length; k++) { if (code[k] === '"') inS = !inS; else if (code[k] === ';' && !inS) { com = code.slice(k); code = code.slice(0, k); break; } }
+  } else {
+    const k = code.search(/[(;]/); if (k >= 0) { com = code.slice(k); code = code.slice(0, k); }
+  }
+  return pre + hlCode(code) + (com ? `<span class="t-c">${esc(com)}</span>` : '');
+}
+function renderEditor() {
+  const L = lines(), st = ta.scrollTop, sl = ta.scrollLeft, h = ta.clientHeight || 400;
+  const first = Math.max(0, Math.floor(st / LH) - 1), last = Math.min(L.length - 1, Math.ceil((st + h) / LH) + 1);
+  let a = '', g = '';
+  for (let i = first; i <= last; i++) { a += '<div>' + (hl(L[i]) || ' ') + '</div>'; g += `<div${i === selLine ? ' class="cur"' : ''}>${i + 1}</div>`; }
+  hlEl.innerHTML = a; hlEl.style.transform = `translate(${-sl}px,${first * LH - st}px)`;
+  gutIn.innerHTML = g; gutIn.style.transform = `translateY(${first * LH - st}px)`;
+  gutIn.style.minWidth = (String(L.length).length * 8 + 22) + 'px';
+  let b = '';
+  const pl = playLine();
+  if (selA >= 0 && selB > selA) { const a0 = Math.max(selA, first), b0 = Math.min(selB, last); for (let i = a0; i <= b0; i++) b += `<div class="sel" style="top:${i * LH - st}px"></div>`; }
+  if (selLine >= first && selLine <= last) b += `<div class="cur" style="top:${selLine * LH - st}px"></div>`;
+  if (pl >= first && pl <= last && pl !== selLine) b += `<div class="play" style="top:${pl * LH - st}px"></div>`;
+  bandsEl.innerHTML = b;
+}
+function scrollToLine(i, center) {
+  const h = ta.clientHeight, y = i * LH;
+  if (center || y < ta.scrollTop || y + LH > ta.scrollTop + h) ta.scrollTop = Math.max(0, y - h * 0.4);
+}
+function selectLine(i, scroll) {
+  if (i < 0) return;
+  selLine = i; selA = selB = i;
+  const a = starts(); const s = a[i] ?? 0, e = (a[i + 1] ?? ta.value.length + 1) - 1;
+  try { ta.setSelectionRange(s, Math.max(s, e)); } catch (e2) { }
+  if (scroll) scrollToLine(i, false);
+  $('edPos').textContent = `Ln ${i + 1}`;
+  renderEditor(); updateStatus(); requestDraw();
+}
+function onCaret() {
+  const s = ta.selectionStart, e = ta.selectionEnd;
+  const a = lineOf(s); let b = lineOf(Math.max(s, e - (e > s && ta.value[e - 1] === '\n' ? 1 : 0)));
+  const line = ta.selectionDirection === 'backward' ? a : lineOf(e);
+  if (line === selLine && a === selA && b === selB) return;
+  selLine = Math.min(line, b); selA = a; selB = b;
+  const col = s - starts()[a] + 1;
+  $('edPos').textContent = `Ln ${a + 1}, Col ${col}` + (b > a ? ` · ${b - a + 1} lines selected` : '');
+  renderEditor(); updateStatus(); requestDraw();
+}
+ta.addEventListener('scroll', renderEditor);
+['keyup', 'mouseup', 'focus', 'select'].forEach(ev => ta.addEventListener(ev, onCaret));
+document.addEventListener('selectionchange', () => { if (document.activeElement === ta) onCaret(); });
+ta.addEventListener('input', () => {
+  linesCache = startsCache = null; textDirty = true; renderEditor();
+  clearTimeout(parseTimer); parseTimer = setTimeout(() => rebuild(false), Math.min(1500, 250 + ta.value.length / 4000));
+});
+ta.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); save(); }
+  if (e.key === 'Tab') { e.preventDefault(); document.execCommand('insertText', false, '  '); }
+});
+$('gut').addEventListener('click', e => {
+  const r = $('gut').getBoundingClientRect(); const i = Math.floor((e.clientY - r.top - 6 + ta.scrollTop) / LH);
+  if (i >= 0 && i < lines().length) selectLine(i, false);
+});
+$('gut').addEventListener('wheel', e => { ta.scrollTop += e.deltaY; e.preventDefault(); }, { passive: false });
+
+// ---------------- WebGL ----------------
+const gl = cvG.getContext('webgl', { antialias: true, alpha: true, premultipliedAlpha: false, preserveDrawingBuffer: true });
+let prog, bufPos, bufCol, bufMeta, nVerts = 0, center = [0, 0, 0], diag = 100;
+function initGL() {
+  if (!gl) { toast('WebGL is not available in this browser'); return; }
+  const vs = `attribute vec3 aPos;attribute vec4 aCol;attribute vec3 aMeta;uniform mat4 uM;uniform float uProg;uniform float uDim;
+  varying vec4 vCol;varying float vD;varying float vR;
+  void main(){gl_Position=uM*vec4(aPos,1.0);vCol=aCol;if(aMeta.x>uProg){vCol=vec4(vec3(0.55),aCol.a*uDim);}vD=aMeta.y;vR=aMeta.z;}`;
+  const fs = `#ifdef GL_FRAGMENT_PRECISION_HIGH
+  precision highp float;
+  #else
+  precision mediump float;
+  #endif
+  uniform float uDash;varying vec4 vCol;varying float vD;varying float vR;
+  void main(){if(vR>0.5&&mod(vD,uDash*2.0)>uDash)discard;if(vCol.a<0.01)discard;gl_FragColor=vCol;}`;
+  const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
+  prog = gl.createProgram(); gl.attachShader(prog, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(prog);
+  bufPos = gl.createBuffer(); bufCol = gl.createBuffer(); bufMeta = gl.createBuffer();
+  gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+}
+function uploadGeometry() {
+  if (!gl) return;
+  const n = R.n, b = R.bbox;
+  center = [0, 1, 2].map(j => (b.min[j] + b.max[j]) / 2);
+  diag = Math.max(1, Math.hypot(b.max[0] - b.min[0], b.max[1] - b.min[1], b.max[2] - b.min[2]));
+  const pos = new Float32Array(n * 6), meta = new Float32Array(n * 6);
+  for (let k = 0; k < n; k++) {
+    for (let j = 0; j < 6; j++) pos[k * 6 + j] = R.pos[k * 6 + j] - center[j % 3];
+    const rap = R.type[k] === 0 ? 1 : 0;
+    meta[k * 6] = k; meta[k * 6 + 1] = 0; meta[k * 6 + 2] = rap;
+    meta[k * 6 + 3] = k; meta[k * 6 + 4] = R.len[k]; meta[k * 6 + 5] = rap;
+  }
+  gl.bindBuffer(gl.ARRAY_BUFFER, bufPos); gl.bufferData(gl.ARRAY_BUFFER, pos, gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ARRAY_BUFFER, bufMeta); gl.bufferData(gl.ARRAY_BUFFER, meta, gl.STATIC_DRAW);
+  nVerts = n * 2;
+}
+
+// ---------------- camera ----------------
+const cam = { yaw: -Math.PI / 4, pitch: -0.9553, t: [0, 0, 0], scale: 2 };
+let camVer = 0, W = 1, H = 1, DPR = 1;
+function rotM() {
+  const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+  return [cy, -sy, 0, cp * sy, cp * cy, -sp, sp * sy, sp * cy, cp];
+}
+function project(x, y, z, M) {
+  M = M || rotM(); const dx = x - cam.t[0], dy = y - cam.t[1], dz = z - cam.t[2];
+  return [W / 2 + (M[0] * dx + M[1] * dy + M[2] * dz) * cam.scale, H / 2 - (M[3] * dx + M[4] * dy + M[5] * dz) * cam.scale];
+}
+function setView(v) {
+  const V = { iso: [-Math.PI / 4, -0.9553], top: [0, 0], front: [0, -Math.PI / 2], right: [-Math.PI / 2, -Math.PI / 2] }[v];
+  if (V) { cam.yaw = V[0]; cam.pitch = V[1]; }
+  document.querySelectorAll('#views button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  if (v === 'sel') return;
+  fit();
+}
+function fit(range) {
+  if (!R) return;
+  const M = rotM(), b = R.bbox, P = R.pos;
+  let a0 = 0, a1 = R.n;
+  if (range) { a0 = range[0]; a1 = range[1]; }
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, cx = 0, cy = 0, cz = 0, cn = 0;
+  const stp = Math.max(1, Math.floor((a1 - a0) * 2 / 300000));
+  for (let k = a0 * 2; k < a1 * 2; k += stp) { cx += P[k * 3]; cy += P[k * 3 + 1]; cz += P[k * 3 + 2]; cn++; }
+  const c = range && cn ? [cx / cn, cy / cn, cz / cn] : [(b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2, (b.min[2] + b.max[2]) / 2];
+  const add = (x, y, z) => { x -= c[0]; y -= c[1]; z -= c[2]; const sx = M[0] * x + M[1] * y + M[2] * z, sy = M[3] * x + M[4] * y + M[5] * z; if (sx < x0) x0 = sx; if (sx > x1) x1 = sx; if (sy < y0) y0 = sy; if (sy > y1) y1 = sy; };
+  for (let k = a0 * 2; k < a1 * 2; k += stp) add(P[k * 3], P[k * 3 + 1], P[k * 3 + 2]);
+  if (!range && R.stock && showStock) for (let k = 0; k < 8; k++) add(k & 1 ? R.stock.max[0] : R.stock.min[0], k & 2 ? R.stock.max[1] : R.stock.min[1], k & 4 ? R.stock.max[2] : R.stock.min[2]);
+  if (!isFinite(x0)) { x0 = y0 = -50; x1 = y1 = 50; }
+  const padB = 64, padT = 56, fill = range ? 0.6 : 0.94;
+  cam.scale = Math.min((W - 40) / Math.max(1e-3, x1 - x0), (H - padB - padT) / Math.max(1e-3, y1 - y0)) * fill;
+  const mx = (x0 + x1) / 2, my = (y0 + y1) / 2 - (padB - padT) / 2 / cam.scale;
+  cam.t = [c[0] + M[0] * mx + M[3] * my, c[1] + M[1] * mx + M[4] * my, c[2] + M[2] * mx + M[5] * my];
+  camVer++; requestDraw();
+}
+function fitSelection() {
+  if (!R || selA < 0) { toast('Select lines in the listing or click a move first'); return; }
+  let a = -1, b = -1;
+  for (let i = selA; i <= Math.max(selA, selB) && i < R.nLines; i++) if (R.lineCount[i]) { if (a < 0) a = R.lineFirst[i]; b = R.lineFirst[i] + R.lineCount[i]; }
+  if (a < 0) { toast('The selected lines contain no motion'); return; }
+  fit([a, b]);
+}
+function resize() {
+  const r = vp.getBoundingClientRect(); W = Math.max(1, r.width); H = Math.max(1, r.height);
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  for (const c of [cvU, cvO]) { c.width = W * DPR; c.height = H * DPR; }
+  const g = Math.min(DPR, 1.5); cvG.width = W * g; cvG.height = H * g;
+  camVer++; requestDraw();
+}
+const roVp = new ResizeObserver(() => { const had = W > 2; resize(); if (!had) fit(); });
+roVp.observe(vp);
+const roEd = new ResizeObserver(() => renderEditor());
+roEd.observe($('codeBox'));
+
+// ---------------- colours ----------------
+function turbo(t) {
+  t = Math.min(1, Math.max(0, t));
+  const r = 0.13572138 + t * (4.61539260 + t * (-42.66032258 + t * (132.13108234 + t * (-152.94239396 + t * 59.28637943))));
+  const g = 0.09140261 + t * (2.19418839 + t * (4.84296658 + t * (-14.18503333 + t * (4.27729857 + t * 2.82956604))));
+  const b = 0.10667330 + t * (12.64194608 + t * (-60.58204836 + t * (110.36276771 + t * (-89.90310912 + t * 27.34824973))));
+  return [r, g, b].map(v => Math.round(Math.min(1, Math.max(0, v)) * 255));
+}
+const ramp = t => turbo(0.1 + 0.85 * t);
+const hex = c => '#' + c.map(v => v.toString(16).padStart(2, '0')).join('');
+const CAT_MOTION = { 1: [63, 182, 255], 2: [255, 95, 162], 3: [255, 210, 63] };
+const CAT_TOOL = ['#4e9bff', '#ff6b6b', '#ffd23f', '#5fd38d', '#c77dff', '#ff9f43', '#2ee6d6', '#f06ec4', '#a3e635', '#f8fafc', '#94a3b8', '#fb7185'].map(h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)));
+const NA = [92, 100, 112];
+function toolInfo(idx) {
+  const t = R.tools[idx] || {}; const o = toolOverride.get(t.label) || {};
+  return { dia: o.dia ?? t.dia, flutes: o.flutes ?? t.flutes };
+}
+const MODES = {
+  feed: { title: 'Feed rate', unit: () => U() + '/min', val: k => R.feed[k], round: v => Math.round(v * 1000) / 1000, edit: 'F' },
+  spindle: { title: 'Spindle speed', unit: () => 'rpm', val: k => R.spindle[k] > 0 ? R.spindle[k] : NaN, round: v => Math.round(v), edit: 'S' },
+  fz: { title: 'Feed per tooth', unit: () => U() + '/tooth', val: k => { const s = R.spindle[k], z = toolInfo(R.tool[k]).flutes; return s > 0 && z > 0 ? R.feed[k] / (s * z) : NaN; }, round: v => +v.toPrecision(3) },
+  vc: { title: 'Cutting speed', unit: () => U() === 'in' ? 'sfm' : 'm/min', val: k => { const s = R.spindle[k], d = toolInfo(R.tool[k]).dia; return s > 0 && d > 0 ? Math.PI * d * s / (U() === 'in' ? 12 : 1000) : NaN; }, round: v => +v.toPrecision(3) },
+  motion: { title: 'Motion type', unit: () => '', val: k => R.type[k], round: v => v, cat: true },
+  tool: { title: 'Tool', unit: () => '', val: k => R.tool[k], round: v => v, cat: true }
+};
+function computeTimes() {
+  const n = R.n; segTime = new Float32Array(n); cum = new Float64Array(n + 1);
+  for (let k = 0; k < n; k++) {
+    const L = R.len[k];
+    segTime[k] = (R.type[k] === 0 ? L / rapidRate : (R.feed[k] > 0 ? L / R.feed[k] : 0)) + R.dwell[k] / 60;
+    cum[k + 1] = cum[k] + segTime[k];
+  }
+  total = cum[n];
+}
+function colorize() {
+  if (!R) return;
+  const M = MODES[mode], n = R.n;
+  segKey = new Array(n);
+  const map = new Map();
+  for (let k = 0; k < n; k++) {
+    if (R.type[k] === 0) { segKey[k] = 'R'; continue; }
+    const v = M.val(k); const key = isFinite(v) ? M.round(v) : 'na';
+    segKey[k] = key;
+    let g = map.get(key); if (!g) { g = { key, len: 0, time: 0, n: 0, lines: 0 }; map.set(key, g); }
+    g.len += R.len[k]; g.time += segTime[k]; g.n++;
+  }
+  groups = [...map.values()].sort((a, b) => a.key === 'na' ? 1 : b.key === 'na' ? -1 : a.key - b.key);
+  keyColor = new Map();
+  const vals = groups.filter(g => g.key !== 'na');
+  const cont = !M.cat && vals.length > 40;
+  const lo = vals.length ? vals[0].key : 0, hi = vals.length ? vals[vals.length - 1].key : 1;
+  vals.forEach((g, i) => {
+    let c;
+    if (mode === 'motion') c = CAT_MOTION[g.key] || NA;
+    else if (mode === 'tool') c = CAT_TOOL[(g.key - 1 + CAT_TOOL.length) % CAT_TOOL.length];
+    else if (cont) c = ramp(lo > 0 ? Math.log(g.key / lo) / Math.log(hi / lo || 2) : (g.key - lo) / (hi - lo || 1));
+    else c = ramp(vals.length > 1 ? i / (vals.length - 1) : 0.75);
+    keyColor.set(g.key, c);
+  });
+  keyColor.set('na', NA);
+  groups.cont = cont; groups.lo = lo; groups.hi = hi;
+  if (isoKey !== null && !map.has(isoKey)) isoKey = null;
+  if (!gl) return;
+  const col = new Uint8Array(n * 8);
+  for (let k = 0; k < n; k++) {
+    let c, a;
+    if (segKey[k] === 'R') { c = [150, 160, 176]; a = showRapids ? (isoKey === null ? 170 : 40) : 0; }
+    else { c = keyColor.get(segKey[k]) || NA; a = isoKey === null || segKey[k] === isoKey ? 255 : 26; }
+    col.set([c[0], c[1], c[2], a, c[0], c[1], c[2], a], k * 8);
+  }
+  gl.bindBuffer(gl.ARRAY_BUFFER, bufCol); gl.bufferData(gl.ARRAY_BUFFER, col, gl.STATIC_DRAW);
+}
+
+// ---------------- drawing ----------------
+let drawReq = false;
+function requestDraw() { if (!drawReq) { drawReq = true; requestAnimationFrame(frame); } }
+function frame(ts) {
+  drawReq = false;
+  if (play.on) {
+    const dt = play.last ? Math.min(0.1, (ts - play.last) / 1000) : 0; play.last = ts;
+    play.t += dt / 60 * play.speed;
+    if (play.t >= total) { play.t = total; play.on = false; play.full = true; $('pPlay').textContent = '▶'; }
+    followPlay();
+    requestDraw();
+  }
+  draw();
+}
+function playIdx() {
+  let lo = 0, hi = R.n; const t = play.t;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (cum[m + 1] < t) lo = m + 1; else hi = m; }
+  return Math.min(lo, R.n - 1);
+}
+function playLine() { return (!R || !R.n || play.full) ? -1 : R.line[playIdx()]; }
+let lastPlayLine = -1;
+function followPlay() {
+  const pl = playLine();
+  if (pl !== lastPlayLine) { lastPlayLine = pl; if (pl >= 0) scrollToLine(pl, false); renderEditor(); updateStatus(pl); }
+  $('pSlide').value = total ? Math.round(play.t / total * 1000) : 1000;
+  $('pTime').textContent = fmtT(play.t) + ' / ' + fmtT(total);
+}
+function draw() {
+  if (!R) return;
+  const M = rotM();
+  // under: grid, stock, axes
+  ctxU.setTransform(DPR, 0, 0, DPR, 0, 0); ctxU.clearRect(0, 0, W, H);
+  if (showGrid) drawGrid(M);
+  if (showStock && R.stock) drawBox(R.stock, M);
+  drawOrigin(M);
+  // gl
+  if (gl && prog) {
+    gl.viewport(0, 0, cvG.width, cvG.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+    if (nVerts) {
+      gl.useProgram(prog);
+      const kx = 2 * cam.scale / W, ky = 2 * cam.scale / H, kz = 1 / (diag * 4);
+      const o = [center[0] - cam.t[0], center[1] - cam.t[1], center[2] - cam.t[2]];
+      const r0 = [M[0], M[1], M[2]], r1 = [M[3], M[4], M[5]], r2 = [M[6], M[7], M[8]];
+      const d = (r, v) => r[0] * v[0] + r[1] * v[1] + r[2] * v[2];
+      const m = new Float32Array([kx * r0[0], ky * r1[0], -kz * r2[0], 0, kx * r0[1], ky * r1[1], -kz * r2[1], 0, kx * r0[2], ky * r1[2], -kz * r2[2], 0, kx * d(r0, o), ky * d(r1, o), -kz * d(r2, o), 1]);
+      gl.uniformMatrix4fv(gl.getUniformLocation(prog, 'uM'), false, m);
+      gl.uniform1f(gl.getUniformLocation(prog, 'uProg'), play.full ? 1e9 : playIdx() - 0.5);
+      gl.uniform1f(gl.getUniformLocation(prog, 'uDim'), 0.3);
+      gl.uniform1f(gl.getUniformLocation(prog, 'uDash'), 5 / cam.scale);
+      const bind = (buf, name, size, type, norm) => { const l = gl.getAttribLocation(prog, name); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, size, type, norm, 0, 0); };
+      bind(bufPos, 'aPos', 3, gl.FLOAT, false); bind(bufCol, 'aCol', 4, gl.UNSIGNED_BYTE, true); bind(bufMeta, 'aMeta', 3, gl.FLOAT, false);
+      gl.drawArrays(gl.LINES, 0, nVerts);
+    }
+  }
+  // over: highlights, tool, triad
+  ctxO.setTransform(DPR, 0, 0, DPR, 0, 0); ctxO.clearRect(0, 0, W, H);
+  const P = R.pos;
+  const strokeSegs = (a, b, color, w, cap) => {
+    ctxO.beginPath(); let cnt = 0;
+    for (let k = a; k < b && cnt < 40000; k++, cnt++) {
+      const o = k * 6, p = project(P[o], P[o + 1], P[o + 2], M), q = project(P[o + 3], P[o + 4], P[o + 5], M);
+      ctxO.moveTo(p[0], p[1]); ctxO.lineTo(q[0], q[1]);
+    }
+    ctxO.strokeStyle = color; ctxO.lineWidth = w; ctxO.lineCap = 'round'; ctxO.stroke();
+  };
+  if (selA >= 0 && selB > selA) {
+    let a = -1, b = -1;
+    for (let i = selA; i <= selB && i < R.nLines; i++) if (R.lineCount[i]) { if (a < 0) a = R.lineFirst[i]; b = R.lineFirst[i] + R.lineCount[i]; }
+    if (a >= 0) { strokeSegs(a, b, 'rgba(77,124,255,.55)', 4); strokeSegs(a, b, 'rgba(255,255,255,.9)', 1.2); }
+  }
+  if (hoverSeg >= 0 && hoverSeg < R.n) { const l = R.line[hoverSeg]; strokeSegs(R.lineFirst[l], R.lineFirst[l] + R.lineCount[l], 'rgba(255,255,255,.55)', 3); }
+  if (selLine >= 0 && selLine < R.nLines) {
+    if (R.lineCount[selLine]) {
+      const a = R.lineFirst[selLine], b = a + R.lineCount[selLine];
+      strokeSegs(a, b, 'rgba(77,124,255,.9)', 6); strokeSegs(a, b, '#ffffff', 2);
+      const o = (b - 1) * 6, q = project(P[o + 3], P[o + 4], P[o + 5], M);
+      ctxO.beginPath(); ctxO.arc(q[0], q[1], 4, 0, 7); ctxO.fillStyle = '#fff'; ctxO.fill();
+    } else if (isFinite(R.ln.z[selLine])) {
+      const q = project(R.ln.x[selLine], R.ln.y[selLine], R.ln.z[selLine], M);
+      ctxO.strokeStyle = '#fff'; ctxO.lineWidth = 1.5; ctxO.beginPath(); ctxO.arc(q[0], q[1], 6, 0, 7); ctxO.moveTo(q[0] - 11, q[1]); ctxO.lineTo(q[0] + 11, q[1]); ctxO.moveTo(q[0], q[1] - 11); ctxO.lineTo(q[0], q[1] + 11); ctxO.stroke();
+    }
+  }
+  if (!play.full && R.n) drawTool(M);
+  drawTriad(M);
+}
+function niceStep(x) { const p = Math.pow(10, Math.floor(Math.log10(x))); const f = x / p; return (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * p; }
+function drawGrid(M) {
+  const b = R.bbox, ext = Math.max(b.max[0] - b.min[0], b.max[1] - b.min[1], 1);
+  const st = niceStep(ext / 10);
+  const x0 = Math.floor(b.min[0] / st - 1) * st, x1 = Math.ceil(b.max[0] / st + 1) * st;
+  const y0 = Math.floor(b.min[1] / st - 1) * st, y1 = Math.ceil(b.max[1] / st + 1) * st;
+  const z = R.stock ? R.stock.min[2] : Math.min(0, b.min[2]);
+  ctxU.lineWidth = 1;
+  for (let pass = 0; pass < 2; pass++) {
+    ctxU.beginPath();
+    for (let x = x0; x <= x1 + 1e-9; x += st) { const maj = Math.abs(Math.round(x / st) % 5) === 0; if (maj !== !!pass) continue; const p = project(x, y0, z, M), q = project(x, y1, z, M); ctxU.moveTo(p[0], p[1]); ctxU.lineTo(q[0], q[1]); }
+    for (let y = y0; y <= y1 + 1e-9; y += st) { const maj = Math.abs(Math.round(y / st) % 5) === 0; if (maj !== !!pass) continue; const p = project(x0, y, z, M), q = project(x1, y, z, M); ctxU.moveTo(p[0], p[1]); ctxU.lineTo(q[0], q[1]); }
+    ctxU.strokeStyle = pass ? 'rgba(160,180,210,.13)' : 'rgba(160,180,210,.06)'; ctxU.stroke();
+  }
+  const lab = project(x1, y0, z, M);
+  ctxU.fillStyle = '#5f6b7b'; ctxU.font = '12px Inter,sans-serif'; ctxU.fillText(`grid ${fmtN(st, 3)} ${U()}`, Math.min(W - 70, lab[0] + 6), Math.min(H - 110, lab[1] + 14));
+}
+function drawBox(s, M) {
+  const c = [];
+  for (let k = 0; k < 8; k++) c.push(project(k & 1 ? s.max[0] : s.min[0], k & 2 ? s.max[1] : s.min[1], k & 4 ? s.max[2] : s.min[2], M));
+  const E = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
+  ctxU.beginPath(); for (const [a, b] of E) { ctxU.moveTo(c[a][0], c[a][1]); ctxU.lineTo(c[b][0], c[b][1]); }
+  ctxU.setLineDash([6, 5]); ctxU.strokeStyle = 'rgba(200,215,235,.35)'; ctxU.lineWidth = 1; ctxU.stroke(); ctxU.setLineDash([]);
+  ctxU.beginPath(); ctxU.moveTo(c[4][0], c[4][1]); ctxU.lineTo(c[5][0], c[5][1]); ctxU.lineTo(c[7][0], c[7][1]); ctxU.lineTo(c[6][0], c[6][1]); ctxU.closePath();
+  ctxU.fillStyle = 'rgba(120,140,170,.06)'; ctxU.fill();
+}
+function drawOrigin(M) {
+  const L = 22 / cam.scale, o = project(0, 0, 0, M);
+  const ax = [[L, 0, 0, '#ff6b6b', 'X'], [0, L, 0, '#5fd38d', 'Y'], [0, 0, L, '#6ea8ff', 'Z']];
+  ctxU.lineWidth = 2; ctxU.font = '600 12px Inter,sans-serif';
+  for (const [x, y, z, c, t] of ax) { const p = project(x, y, z, M); ctxU.strokeStyle = c; ctxU.beginPath(); ctxU.moveTo(o[0], o[1]); ctxU.lineTo(p[0], p[1]); ctxU.stroke(); ctxU.fillStyle = c; ctxU.fillText(t, p[0] + 3, p[1] - 3); }
+}
+function drawTriad(M) {
+  const ox = 46, oy = H - 96, L = 26;
+  const ax = [[1, 0, 0, '#ff6b6b', 'X'], [0, 1, 0, '#5fd38d', 'Y'], [0, 0, 1, '#6ea8ff', 'Z']];
+  ctxO.lineWidth = 2; ctxO.font = '600 12px Inter,sans-serif';
+  for (const [x, y, z, c, t] of ax) {
+    const sx = (M[0] * x + M[1] * y + M[2] * z) * L, sy = -(M[3] * x + M[4] * y + M[5] * z) * L;
+    ctxO.strokeStyle = c; ctxO.beginPath(); ctxO.moveTo(ox, oy); ctxO.lineTo(ox + sx, oy + sy); ctxO.stroke();
+    ctxO.fillStyle = c; ctxO.fillText(t, ox + sx * 1.25 - 4, oy + sy * 1.25 + 4);
+  }
+}
+function drawTool(M) {
+  const k = playIdx(), o = k * 6, P = R.pos;
+  const f = segTime[k] > 0 ? Math.min(1, Math.max(0, (play.t - cum[k]) / segTime[k])) : 1;
+  const x = P[o] + (P[o + 3] - P[o]) * f, y = P[o + 1] + (P[o + 4] - P[o + 1]) * f, z = P[o + 2] + (P[o + 5] - P[o + 2]) * f;
+  const p0 = project(P[o], P[o + 1], P[o + 2], M), tip = project(x, y, z, M);
+  ctxO.beginPath(); ctxO.moveTo(p0[0], p0[1]); ctxO.lineTo(tip[0], tip[1]); ctxO.strokeStyle = '#fff'; ctxO.lineWidth = 2; ctxO.stroke();
+  const d = toolInfo(R.tool[k]).dia || diag / 40, top = project(x, y, z + Math.max(d * 3, diag / 12), M);
+  ctxO.lineCap = 'butt';
+  ctxO.beginPath(); ctxO.moveTo(tip[0], tip[1]); ctxO.lineTo(top[0], top[1]);
+  ctxO.strokeStyle = 'rgba(205,215,230,.45)'; ctxO.lineWidth = Math.max(4, d * cam.scale); ctxO.stroke();
+  ctxO.beginPath(); ctxO.arc(tip[0], tip[1], 4, 0, 7); ctxO.fillStyle = '#fff'; ctxO.fill();
+}
+
+// ---------------- picking & interaction ----------------
+let proj = null, projVer = -1;
+function ensureProj() {
+  if (projVer === camVer && proj && proj.length === R.n * 4) return;
+  const M = rotM(), P = R.pos, n = R.n; proj = new Float32Array(n * 4);
+  const s = cam.scale, t = cam.t;
+  for (let k = 0; k < n * 2; k++) {
+    const dx = P[k * 3] - t[0], dy = P[k * 3 + 1] - t[1], dz = P[k * 3 + 2] - t[2];
+    proj[k * 2] = W / 2 + (M[0] * dx + M[1] * dy + M[2] * dz) * s; proj[k * 2 + 1] = H / 2 - (M[3] * dx + M[4] * dy + M[5] * dz) * s;
+  }
+  projVer = camVer;
+}
+function pick(mx, my) {
+  if (!R || !R.n) return -1;
+  ensureProj();
+  let best = -1, bd = 64;
+  for (let k = 0; k < R.n; k++) {
+    if (segKey[k] === 'R' && !showRapids) continue;
+    if (isoKey !== null && segKey[k] !== isoKey) continue;
+    const ax = proj[k * 4], ay = proj[k * 4 + 1], bx = proj[k * 4 + 2], by = proj[k * 4 + 3];
+    const vx = bx - ax, vy = by - ay, l2 = vx * vx + vy * vy;
+    let t = l2 ? ((mx - ax) * vx + (my - ay) * vy) / l2 : 0; t = t < 0 ? 0 : t > 1 ? 1 : t;
+    const dx = ax + vx * t - mx, dy = ay + vy * t - my, d = dx * dx + dy * dy;
+    if (d < bd || (d === bd && segKey[k] !== 'R')) { bd = d; best = k; }
+  }
+  return best;
+}
+const ptrs = new Map(); let dragMode = null, moved = 0, pinch0 = 0;
+cvO.style.pointerEvents = 'none';
+cvG.addEventListener('contextmenu', e => e.preventDefault());
+cvG.addEventListener('pointerdown', e => {
+  cvG.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+  moved = 0; dragMode = (e.button === 2 || e.button === 1 || e.shiftKey) ? 'pan' : 'rot';
+  if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch0 = Math.hypot(a[0] - b[0], a[1] - b[1]); dragMode = 'pinch'; }
+  cvG.classList.add('drag'); $('tip').style.display = 'none';
+});
+cvG.addEventListener('pointermove', e => {
+  const prev = ptrs.get(e.pointerId);
+  if (!prev) { hoverAt(e); return; }
+  const dx = e.clientX - prev[0], dy = e.clientY - prev[1]; ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+  moved += Math.abs(dx) + Math.abs(dy);
+  if (dragMode === 'pinch' && ptrs.size === 2) {
+    const [a, b] = [...ptrs.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+    if (pinch0) { const r = vp.getBoundingClientRect(); zoomAt((a[0] + b[0]) / 2 - r.left, (a[1] + b[1]) / 2 - r.top, d / pinch0); }
+    pinch0 = d; panBy(dx / 2, dy / 2);
+  } else if (dragMode === 'pan') panBy(dx, dy);
+  else if (dragMode === 'rot') { cam.yaw += dx * 0.008; cam.pitch = Math.max(-Math.PI, Math.min(0.0, cam.pitch + dy * 0.008)); document.querySelectorAll('#views button').forEach(b => b.classList.remove('on')); }
+  camVer++; requestDraw();
+});
+const endPtr = e => {
+  const was = ptrs.has(e.pointerId); ptrs.delete(e.pointerId);
+  if (!ptrs.size) cvG.classList.remove('drag');
+  if (was && moved < 5 && e.type === 'pointerup' && dragMode !== 'pinch') {
+    const r = vp.getBoundingClientRect(); const k = pick(e.clientX - r.left, e.clientY - r.top);
+    if (k >= 0) selectLine(R.line[k], true);
+  }
+  if (ptrs.size < 2 && dragMode === 'pinch') dragMode = ptrs.size ? 'rot' : null;
+};
+cvG.addEventListener('pointerup', endPtr); cvG.addEventListener('pointercancel', endPtr);
+cvG.addEventListener('pointerleave', () => { if (hoverSeg >= 0) { hoverSeg = -1; requestDraw(); } $('tip').style.display = 'none'; });
+function panBy(dx, dy) {
+  const M = rotM(), s = cam.scale;
+  for (let j = 0; j < 3; j++) cam.t[j] -= (M[j] * dx - M[3 + j] * dy) / s;
+}
+function zoomAt(mx, my, f) {
+  const M = rotM(), s0 = cam.scale, s1 = Math.max(1e-4, Math.min(1e5, s0 * f));
+  const ux = (mx - W / 2) * (1 / s0 - 1 / s1), uy = -(my - H / 2) * (1 / s0 - 1 / s1);
+  for (let j = 0; j < 3; j++) cam.t[j] += M[j] * ux + M[3 + j] * uy;
+  cam.scale = s1; camVer++; requestDraw();
+}
+cvG.addEventListener('wheel', e => { e.preventDefault(); const r = vp.getBoundingClientRect(); zoomAt(e.clientX - r.left, e.clientY - r.top, Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0015))); }, { passive: false });
+let hoverPending = null;
+function hoverAt(e) {
+  hoverPending = e;
+  if (hoverAt.busy) return; hoverAt.busy = true;
+  requestAnimationFrame(() => {
+    hoverAt.busy = false; const ev = hoverPending; if (!ev || !R) return;
+    const r = vp.getBoundingClientRect(), mx = ev.clientX - r.left, my = ev.clientY - r.top;
+    const k = pick(mx, my), tip = $('tip');
+    if (k !== hoverSeg) { hoverSeg = k; requestDraw(); }
+    if (k < 0) { tip.style.display = 'none'; return; }
+    const l = R.line[k], t = R.tools[R.tool[k]], info = toolInfo(R.tool[k]);
+    const v = MODES[mode].val(k);
+    const extra = (mode === 'fz' || mode === 'vc') && isFinite(v) ? ` · ${MODES[mode].title} ${fmtN(v, mode === 'fz' ? 4 : 1)} ${MODES[mode].unit()}` : '';
+    tip.innerHTML = `<b>${esc((l + 1) + '  ' + (lines()[l] || '').trim().slice(0, 56))}</b><span>${R.type[k] === 0 ? 'Rapid' : 'F ' + esc(fmtN(R.feed[k])) + ' ' + U() + '/min'} · S ${esc(fmtN(R.spindle[k], 0))} · ${esc(t ? t.label : '')}${info.dia > 0 ? ' Ø' + esc(info.dia) : ''}${esc(extra)}</span>`;
+    tip.style.display = 'block';
+    const tw = tip.offsetWidth, th = tip.offsetHeight;
+    tip.style.left = Math.min(W - tw - 8, mx + 14) + 'px'; tip.style.top = Math.max(8, Math.min(H - th - 70, my + 14)) + 'px';
+  });
+}
+document.querySelectorAll('#views button').forEach(b => b.addEventListener('click', () => b.dataset.v === 'fit' ? fit() : b.dataset.v === 'sel' ? fitSelection() : setView(b.dataset.v)));
+const toggle = (id, fn) => $(id).addEventListener('click', () => { const on = !$(id).classList.contains('on'); $(id).classList.toggle('on', on); fn(on); });
+toggle('tRapid', on => { showRapids = on; colorize(); requestDraw(); });
+toggle('tGrid', on => { showGrid = on; requestDraw(); });
+toggle('tStock', on => { showStock = on; requestDraw(); });
+
+// ---------------- playback ----------------
+$('pPlay').addEventListener('click', () => {
+  if (!R || !R.n) return;
+  if (play.on) { play.on = false; $('pPlay').textContent = '▶'; requestDraw(); return; }
+  if (play.full || play.t >= total) play.t = 0;
+  play.full = false; play.on = true; play.last = 0; $('pPlay').textContent = '❚❚'; requestDraw();
+});
+$('pRew').addEventListener('click', () => { if (!R) return; play.on = false; play.full = false; play.t = 0; $('pPlay').textContent = '▶'; followPlay(); requestDraw(); });
+$('pSlide').addEventListener('input', e => {
+  if (!R) return; play.on = false; $('pPlay').textContent = '▶';
+  const v = +e.target.value; play.full = v >= 1000; play.t = total * v / 1000; followPlay(); requestDraw();
+});
+$('pSpeed').addEventListener('change', e => { play.speed = +e.target.value; });
+
+// ---------------- panels ----------------
+function renderLegend() {
+  const M = MODES[mode], u = M.unit();
+  $('lgTitle').textContent = M.title;
+  $('lgUnit').textContent = (u ? u + ' · ' : '') + 'share of cutting time';
+  const vals = groups.filter(g => g.key !== 'na');
+  const cutT = groups.reduce((s, g) => s + g.time, 0) || 1;
+  const showBar = !M.cat && vals.length > 1;
+  $('cbarBox').style.display = showBar ? '' : 'none';
+  if (showBar) {
+    $('cbar').style.background = `linear-gradient(90deg,${[0, .25, .5, .75, 1].map(t => hex(ramp(t))).join(',')})`;
+    const d = mode === 'fz' ? 4 : 1;
+    $('cbMin').textContent = fmtN(groups.lo, d) + ' ' + u + (groups.cont ? ' (log scale)' : ''); $('cbMax').textContent = fmtN(groups.hi, d) + ' ' + u;
+  }
+  let rap = 0, rapT = 0; for (let k = 0; k < R.n; k++) if (R.type[k] === 0) { rap += R.len[k]; rapT += segTime[k]; }
+  const label = g => {
+    if (g.key === 'na') return mode === 'vc' ? 'Ø or S missing' : mode === 'fz' ? 'S or z missing' : 'none';
+    if (mode === 'motion') return { 1: 'Linear G1', 2: 'Arc G2/G3', 3: 'Drill cycle' }[g.key] || g.key;
+    if (mode === 'tool') { const t = R.tools[g.key]; const i = toolInfo(g.key); return (t ? t.label : '?') + (i.dia > 0 ? ' · Ø' + i.dia : ''); }
+    return fmtN(g.key, mode === 'fz' ? 4 : mode === 'vc' ? 1 : 3);
+  };
+  const shown = vals.length > 60 ? [...groups].sort((a, b) => b.time - a.time).slice(0, 60).sort((a, b) => a.key === 'na' ? 1 : b.key === 'na' ? -1 : a.key - b.key) : groups;
+  let h = `<tr class="${isoKey !== null ? 'dim' : ''}" data-k="R"><td><span class="sw dash"></span></td><td>Rapid</td><td class="sh tt">${fmtN(rap, 0)} ${U()}</td><td class="tt">${fmtT(rapT)}</td><td></td></tr>`;
+  for (const g of shown) {
+    const c = keyColor.get(g.key) || NA, sel = isoKey === g.key, dim = isoKey !== null && !sel;
+    h += `<tr class="${sel ? 'iso' : dim ? 'dim' : ''}" data-k="${esc(g.key)}"><td><span class="sw" style="background:${hex(c)}"></span></td><td class="v">${esc(label(g))}</td><td class="sh" title="${(g.time / cutT * 100).toFixed(1)}% of cutting time"><i style="width:${Math.max(2, g.time / cutT * 100).toFixed(1)}%;background:${hex(c)}"></i></td><td class="tt">${fmtT(g.time)}</td><td class="ed">${M.edit && g.key !== 'na' ? `<button data-e="${esc(g.key)}" title="Change this value in the program" aria-label="Change value">✎</button>` : ''}</td></tr>`;
+  }
+  $('lgBody').innerHTML = h;
+  $('lgMsg').textContent = vals.length > 60 ? `${vals.length} distinct values; the 60 with most cutting time are listed.` : M.edit ? 'Click a value to isolate it; ✎ to change it in the program.' : (mode === 'fz' || mode === 'vc') ? 'Derived from F, S and the tool table below. Click a value to isolate it.' : 'Click a row to isolate it.';
+}
+$('lgBody').addEventListener('click', e => {
+  const eb = e.target.closest('button[data-e]');
+  if (eb) { prepEdit(MODES[mode].edit, parseFloat(eb.dataset.e)); return; }
+  const tr = e.target.closest('tr'); if (!tr) return;
+  const k = tr.dataset.k; if (k === 'R') { isoKey = null; }
+  else { const key = k === 'na' ? 'na' : parseFloat(k); isoKey = isoKey === key ? null : key; }
+  colorize(); renderLegend(); requestDraw();
+});
+function renderStats() {
+  const u = U();
+  let cut = 0, rap = 0, feedT = 0, rapT = 0, air = 0, airT = 0, noF = 0, dw = 0;
+  for (let k = 0; k < R.n; k++) dw += R.dwell[k];
+  const ext = { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] };
+  for (let k = 0; k < R.n; k++) {
+    const L = R.len[k], o = k * 6;
+    if (R.type[k] === 0) { rap += L; rapT += segTime[k]; continue; }
+    cut += L; feedT += segTime[k]; if (!(R.feed[k] > 0)) noF += L;
+    if (Math.min(R.pos[o + 2], R.pos[o + 5]) > stockTop + 1e-6) { air += L; airT += segTime[k]; }
+    for (let j = 0; j < 3; j++) { const a = Math.min(R.pos[o + j], R.pos[o + 3 + j]), b = Math.max(R.pos[o + j], R.pos[o + 3 + j]); if (a < ext.min[j]) ext.min[j] = a; if (b > ext.max[j]) ext.max[j] = b; }
+  }
+  $('sTime').textContent = fmtT(feedT + rapT);
+  const row = (k, v, w) => `<dt>${k}</dt><dd${w ? ' class="w"' : ''}>${v}</dd>`;
+  let h = row('Feed time', fmtT(feedT)) + row('Rapid time', fmtT(rapT)) + row('Cutting path', fmtN(cut, 1) + ' ' + u) + row('Rapid path', fmtN(rap, 1) + ' ' + u);
+  h += row('Air cutting above Z ' + fmtN(stockTop, 3), `${fmtN(air, 1)} ${u} · ${fmtT(airT)} · ${feedT ? (airT / feedT * 100).toFixed(1) : 0}%`, airT > 0.02 * feedT);
+  if (dw > 0) h += row('Programmed dwell (included)', fmtT(dw / 60));
+  if (noF) h += row('Feed moves without F', fmtN(noF, 1) + ' ' + u, true);
+  if (isFinite(ext.min[0])) h += row('X range (feed)', `${fmtN(ext.min[0], 3)} … ${fmtN(ext.max[0], 3)}`) + row('Y range (feed)', `${fmtN(ext.min[1], 3)} … ${fmtN(ext.max[1], 3)}`) + row('Z range (feed)', `${fmtN(ext.min[2], 3)} … ${fmtN(ext.max[2], 3)}`);
+  $('sKv').innerHTML = h;
+  document.querySelectorAll('.uu').forEach(e => e.textContent = u);
+}
+function renderTools() {
+  const agg = R.tools.map(() => ({ t: 0, fmin: Infinity, fmax: -Infinity, smin: Infinity, smax: -Infinity, used: false }));
+  for (let k = 0; k < R.n; k++) {
+    const a = agg[R.tool[k]]; a.used = true;
+    if (R.type[k] === 0) continue;
+    a.t += segTime[k]; const f = R.feed[k], s = R.spindle[k];
+    if (f > 0) { a.fmin = Math.min(a.fmin, f); a.fmax = Math.max(a.fmax, f); }
+    if (s > 0) { a.smin = Math.min(a.smin, s); a.smax = Math.max(a.smax, s); }
+  }
+  const rng = (a, b) => !isFinite(a) ? '–' : a === b ? fmtN(a, 1) : fmtN(a, 1) + '–' + fmtN(b, 1);
+  let h = '';
+  R.tools.forEach((t, i) => {
+    if (i === 0 && !agg[0].used) return;
+    if (i > 0 && !agg[i].used && t.firstLine < 0) return;
+    const inf = toolInfo(i), a = agg[i];
+    h += `<tr><td><b>${esc(t.label)}</b><span class="nm" title="${esc(t.comment)}">${esc(t.comment || (i ? '' : 'before first tool'))}</span></td>
+      <td>${i ? `<input type="number" step="any" min="0" data-ti="${i}" data-f="dia" value="${inf.dia > 0 ? inf.dia : ''}" placeholder="?" aria-label="Diameter ${esc(t.label)}">` : ''}</td>
+      <td>${i ? `<input type="number" step="1" min="1" data-ti="${i}" data-f="flutes" value="${inf.flutes > 0 ? inf.flutes : ''}" placeholder="?" aria-label="Flutes ${esc(t.label)}">` : ''}</td>
+      <td class="num">${fmtT(a.t)}</td><td class="num">${rng(a.fmin, a.fmax)}</td><td class="num">${rng(a.smin, a.smax)}</td></tr>`;
+  });
+  $('tBody').innerHTML = h;
+}
+$('tBody').addEventListener('change', e => {
+  const inp = e.target.closest('input[data-ti]'); if (!inp) return;
+  const t = R.tools[+inp.dataset.ti]; const o = toolOverride.get(t.label) || {};
+  const v = parseFloat(inp.value); o[inp.dataset.f] = v > 0 ? v : NaN; toolOverride.set(t.label, o);
+  colorize(); renderLegend(); requestDraw(); updateStatus();
+});
+function renderWarnings() {
+  const w = R.warnings;
+  $('wCount').textContent = w.length ? w.reduce((s, x) => s + x.count, 0) + ' notes' : '';
+  $('wList').innerHTML = w.length ? w.map((x, i) => `<li data-w="${i}"><span>${esc(x.msg)}</span><b>${x.count > 1 ? '×' + x.count + ' · ' : ''}L${x.lines[0] + 1}</b></li>`).join('')
+    : '<li class="ok">No problems found by the parser.</li>';
+}
+$('wList').addEventListener('click', e => {
+  const li = e.target.closest('li[data-w]'); if (!li) return;
+  const w = R.warnings[+li.dataset.w]; w.cur = ((w.cur ?? -1) + 1) % w.lines.length;
+  selectLine(w.lines[w.cur], true);
+});
+function updateStatus(lineOverride) {
+  const i = lineOverride >= 0 ? lineOverride : selLine;
+  const s = $('status');
+  if (!R) { s.textContent = ''; return; }
+  const dn = { iso: 'ISO / Fanuc', siemens: 'Sinumerik', heidenhain: 'Heidenhain', maho: 'MAHO 432', heidiso: 'Heidenhain ISO' }[R.dialect];
+  let h = `<span>Control <b>${dn}${dialectPick === 'auto' ? ' (auto)' : ''}</b></span><span>Units <b>${R.units}</b></span>`;
+  if (R.arcMode && R.ijkCount) h += `<span>IJK <b>${R.arcMode === 'abs' ? 'absolute' : 'incremental'}${R.arcAuto ? ' (auto)' : ''}</b></span>`;
+  if (i >= 0 && i < R.nLines) {
+    const L = R.ln, t = R.tools[L.t[i]] || {}, inf = toolInfo(L.t[i]);
+    const mn = { 0: 'G0', 1: 'G1', 2: 'G2', 3: 'G3', 9: 'cycle' }[L.m[i]] || '';
+    const c = v => isFinite(v) ? v.toFixed(3) : '—';
+    h += `<span>Line <b>${i + 1}</b></span><span><b>${mn}</b></span><span>X <b>${c(L.x[i])}</b> Y <b>${c(L.y[i])}</b> Z <b>${c(L.z[i])}</b></span><span>F <b>${fmtN(L.f[i])}</b></span><span>S <b>${fmtN(L.s[i], 0)}</b></span><span>Tool <b>${esc(t.label || '—')}${inf.dia > 0 ? ' Ø' + esc(inf.dia) : ''}${inf.flutes > 0 ? ' z' + esc(inf.flutes) : ''}</b></span>`;
+  }
+  h += `<span>${R.n.toLocaleString('en-US')} segments · ${R.nLines.toLocaleString('en-US')} lines</span>`;
+  s.innerHTML = h;
+}
+
+// ---------------- editing F / S ----------------
+let eTarget = 'F';
+function setTarget(t) { eTarget = t; document.querySelectorAll('#eTarget button').forEach(b => b.classList.toggle('on', b.dataset.t === t)); }
+document.querySelectorAll('#eTarget button').forEach(b => b.addEventListener('click', () => setTarget(b.dataset.t)));
+function syncOp() {
+  const op = $('eOp').value;
+  const L = { scale: ['Percent', null], replace: ['Current value', 'New value'], cap: ['Maximum', null], floor: ['Minimum', null] }[op];
+  $('eL1').textContent = L[0]; $('eB').style.display = L[1] ? '' : 'none'; if (L[1]) $('eL2').textContent = L[1];
+  if (op === 'scale' && !$('eV1').value) $('eV1').value = 110;
+}
+$('eOp').addEventListener('change', syncOp);
+function prepEdit(letter, value) {
+  setTarget(letter); $('eOp').value = 'replace'; syncOp();
+  $('eV1').value = value; $('eV2').value = ''; $('eV2').focus();
+  $('eMsg').textContent = `Type the new ${letter === 'F' ? 'feed' : 'spindle speed'} for every ${letter}${fmtN(value, 3)} and press Apply.`;
+  $('eV2').scrollIntoView({ block: 'nearest' });
+}
+function pushUndo(label) { undoStack.push({ text: ta.value, label, name: fileName }); if (undoStack.length > 40) undoStack.shift(); $('eUndo').disabled = false; }
+function setText(t, keepView) {
+  const st = ta.scrollTop; ta.value = t; linesCache = startsCache = null;
+  if (keepView) ta.scrollTop = st;
+  rebuild(false);
+}
+$('eApply').addEventListener('click', () => {
+  if (textDirty) rebuild(false);
+  const op = $('eOp').value, v1 = parseFloat($('eV1').value), v2 = parseFloat($('eV2').value);
+  if (!isFinite(v1) || (op === 'replace' && !isFinite(v2))) { $('eMsg').textContent = 'Enter a number first.'; return; }
+  if (op === 'scale' && Math.abs(v1 - 100) < 1e-9) { $('eMsg').textContent = 'Scaling by 100 % leaves every value unchanged. Enter another percentage.'; return; }
+  if ((op === 'scale' && v1 <= 0) || (op === 'replace' && v2 <= 0)) { $('eMsg').textContent = 'Values must be positive.'; return; }
+  const scope = document.querySelector('input[name=scope]:checked').value;
+  let pred = () => true, scopeTxt = 'whole program';
+  if (scope === 'sel') { if (selA < 0) { $('eMsg').textContent = 'Select lines in the listing first.'; return; } const a = selA, b = selB; pred = i => i >= a && i <= b; scopeTxt = `lines ${a + 1}–${b + 1}`; }
+  if (scope === 'tool') { const ti = R.ln.t[Math.max(0, selLine)]; pred = i => R.ln.t[i] === ti; scopeTxt = 'tool ' + (R.tools[ti] ? R.tools[ti].label : '—'); }
+  const fn = { scale: v => v * v1 / 100, replace: v => Math.abs(v - v1) < 1e-6 ? v2 : null, cap: v => v > v1 ? v1 : null, floor: v => v < v1 ? v1 : null }[op];
+  const res = NC.editWords(ta.value, R.dialect, eTarget, fn, pred);
+  if (!res.changed) { $('eMsg').textContent = `No ${eTarget} words matched in ${scopeTxt}.`; return; }
+  pushUndo(`${eTarget} ${op}`);
+  setText(res.text, true);
+  const note = scope === 'sel' && eTarget === 'F' ? ' Lines without their own F keep the modal value from earlier.' : '';
+  $('eMsg').textContent = `Changed ${res.changed} ${eTarget} word${res.changed > 1 ? 's' : ''} on ${res.linesChanged} line${res.linesChanged > 1 ? 's' : ''} (${scopeTxt}).${note}`;
+  toast(`Changed ${res.changed} ${eTarget} words · cycle time now ${fmtT(total)}`);
+});
+$('eUndo').addEventListener('click', () => {
+  const u = undoStack.pop(); if (!u) return;
+  if (u.name && u.name !== fileName) { fileName = u.name; $('fname').textContent = fileName; }
+  setText(u.text, true); $('eUndo').disabled = !undoStack.length;
+  $('eMsg').textContent = 'Undone: ' + u.label + '.';
+});
+
+// ---------------- rebuild ----------------
+function rebuild(fitView) {
+  clearTimeout(parseTimer); textDirty = false;
+  const t0 = performance.now();
+  R = NC.parse(ta.value, { dialect: dialectPick, arcCenter: arcPick });
+  linesCache = startsCache = null;
+  if (fitView) { stockTop = R.stock ? R.stock.max[2] : 0; $('iTop').value = stockTop; }
+  $('tStock').disabled = !R.stock; $('tStock').title = R.stock ? 'Stock from BLK FORM / WORKPIECE' : 'No stock definition (BLK FORM / WORKPIECE) in this program';
+  computeTimes(); uploadGeometry(); colorize();
+  if (play.t > total) play.t = total;
+  if (selLine >= R.nLines) selLine = R.nLines - 1;
+  renderLegend(); renderStats(); renderTools(); renderWarnings(); renderEditor(); updateStatus();
+  $('edInfo').textContent = `parsed in ${Math.round(performance.now() - t0)} ms`;
+  $('pTime').textContent = fmtT(play.full ? total : play.t) + ' / ' + fmtT(total);
+  camVer++;
+  if (fitView) fit(); else requestDraw();
+}
+function load(text, name, dialect) {
+  if (R) pushUndo('open ' + fileName);
+  fileName = name; $('fname').textContent = name;
+  ta.value = text; ta.scrollTop = 0; ta.scrollLeft = 0;
+  linesCache = startsCache = null; selLine = selA = selB = -1; isoKey = null; toolOverride.clear();
+  play.on = false; play.full = true; $('pPlay').textContent = '▶'; $('pSlide').value = 1000;
+  if (dialect) { dialectPick = dialect; $('selDialect').value = dialect; }
+  rebuild(true);
+}
+$('selDialect').addEventListener('change', e => { dialectPick = e.target.value; rebuild(false); });
+$('selArc').addEventListener('change', e => { arcPick = e.target.value; rebuild(false); toast('Arc centres: ' + e.target.selectedOptions[0].text); });
+$('selMode').addEventListener('change', e => { mode = e.target.value; isoKey = null; colorize(); renderLegend(); requestDraw(); });
+$('iRapid').addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0) { rapidRate = v; computeTimes(); colorize(); renderLegend(); renderStats(); renderTools(); followPlay(); } });
+$('iTop').addEventListener('change', e => { const v = parseFloat(e.target.value); if (isFinite(v)) { stockTop = v; renderStats(); } });
+const SAMPLE_NAMES = { iso: 'PLATE_FANUC.nc', siemens: 'PLATE_840D.mpf', heidenhain: 'PLATE_TNC.h', maho: 'PLATE_MAHO.pm' };
+$('selSample').addEventListener('change', e => { const d = e.target.value; load(SAMPLES[d](), SAMPLE_NAMES[d], 'auto'); toast('Loaded sample: same part, ' + e.target.selectedOptions[0].text); });
+
+// ---------------- files ----------------
+$('bOpen').addEventListener('click', () => $('file').click());
+$('file').addEventListener('change', e => { const f = e.target.files[0]; if (f) openFile(f); e.target.value = ''; });
+async function openFile(f) {
+  if (f.size > 60e6) { toast('File is larger than 60 MB'); return; }
+  let t = await f.text();
+  if (t.includes('\uFFFD')) { try { t = new TextDecoder('windows-1252').decode(await f.arrayBuffer()); } catch (e) { } }
+  load(t.replace(/\r\n?/g, '\n'), f.name, 'auto');
+  toast(`Opened ${f.name}: ${R.n.toLocaleString('en-US')} segments, ${{ iso: 'ISO/Fanuc', siemens: 'Sinumerik', heidenhain: 'Heidenhain', maho: 'MAHO 432', heidiso: 'Heidenhain ISO' }[R.dialect]} detected`);
+}
+let dragDepth = 0;
+window.addEventListener('dragenter', e => { if ([...(e.dataTransfer?.types || [])].includes('Files')) { dragDepth++; $('drop').classList.add('show'); e.preventDefault(); } });
+window.addEventListener('dragover', e => e.preventDefault());
+window.addEventListener('dragleave', () => { dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) $('drop').classList.remove('show'); });
+window.addEventListener('drop', e => { e.preventDefault(); dragDepth = 0; $('drop').classList.remove('show'); const f = e.dataTransfer?.files?.[0]; if (f) openFile(f); });
+let downloads = null;
+try { if (window.claude && window.claude.use) window.claude.use('downloads').then(d => { downloads = d; }).catch(() => { }); } catch (e) { }
+async function save() {
+  const data = ta.value;
+  if (downloads) {
+    const name = /\.txt$/i.test(fileName) ? fileName : fileName + '.txt';
+    try { await downloads.save({ filename: name, data }); toast(`Saved ${name} — remove ".txt" to get the original extension`); }
+    catch (err) { toast(err && err.code === 'declined' ? 'Save cancelled' : 'Saving is not available here; use Copy'); }
+    return;
+  }
+  try {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'text/plain' })); a.download = fileName;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    toast('Saved ' + fileName);
+  } catch (e) { toast('Saving is blocked here; use Copy'); }
+}
+$('bSave').addEventListener('click', save);
+$('bCopy').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(ta.value); toast('Program copied to the clipboard'); }
+  catch (e) { ta.focus(); ta.select(); toast('Press Ctrl+C to copy the selected program'); }
+});
+
+// ---------------- start ----------------
+initGL();
+resize();
+load(SAMPLES.iso(), SAMPLE_NAMES.iso, 'auto');
+undoStack = []; $('eUndo').disabled = true;
+{ const k = lines().findIndex(l => /X-10\. Y-3\./.test(l)); if (k >= 0) { selectLine(k, false); scrollToLine(k, true); renderEditor(); } }
+syncOp();
+}
+
+</script>
+</body>
+</html>

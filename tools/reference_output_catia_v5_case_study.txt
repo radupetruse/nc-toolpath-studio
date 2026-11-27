@@ -1,0 +1,52 @@
+
+=== Fanuc: 474 NC blocks, 469 motion blocks (G1 297, arcs 130, G0 42), unit word: none
+    feed path 12006.58, nominal feed time 15.8202 min (15:49), arc sweep 14968.8 deg, F_eff 758.9
+    feed group   motions   path      time(min)  path%   time%    I_TC
+    F=500         130    3961.49      7.923   32.99   50.08    1.518
+    F=1000        271    7823.34      7.823   65.16   49.45    0.759
+    F=3000         26     221.75      0.074    1.85    0.47    0.253
+    tool times: T1: 3:41, T2: 12:07, T3: 0:01
+
+=== Haas: 537 NC blocks, 522 motion blocks (G1 299, arcs 181, G0 42), unit word: in
+    feed path 12009.88, nominal feed time 15.8257 min (15:50), arc sweep 14968.8 deg, F_eff 758.9
+    feed group   motions   path      time(min)  path%   time%    I_TC
+    F=500         140    3963.64      7.927   33.00   50.09    1.518
+    F=1000        314    7824.49      7.824   65.15   49.44    0.759
+    F=3000         26     221.75      0.074    1.85    0.47    0.253
+    tool times: T1: 3:41, T2: 12:07, T3: 0:01
+    line 72: G28 reference return skipped
+    line 73: G28 reference return skipped
+    line 513: G28 reference return skipped
+    line 514: G28 reference return skipped
+
+=== Mazak: 482 NC blocks, 469 motion blocks (G1 297, arcs 130, G0 42), unit word: none
+    feed path 12006.58, nominal feed time 15.8202 min (15:49), arc sweep 14968.8 deg, F_eff 758.9
+    feed group   motions   path      time(min)  path%   time%    I_TC
+    F=500         130    3961.49      7.923   32.99   50.08    1.518
+    F=1000        271    7823.34      7.823   65.16   49.45    0.759
+    F=3000         26     221.75      0.074    1.85    0.47    0.253
+    tool times: T1: 3:41, T2: 12:07, T3: 0:01
+    line 482: G28 reference return skipped
+    line 483: G28 reference return skipped
+
+=== Sinumerik 840D: 477 NC blocks, 469 motion blocks (G1 297, arcs 130, G0 42), unit word: none
+    feed path 12006.57, nominal feed time 15.8202 min (15:49), arc sweep 14968.5 deg, F_eff 758.9
+    feed group   motions   path      time(min)  path%   time%    I_TC
+    F=500         130    3961.49      7.923   32.99   50.08    1.518
+    F=1000        271    7823.33      7.823   65.16   49.45    0.759
+    F=3000         26     221.75      0.074    1.85    0.47    0.253
+    tool times: T1: 3:41, T2: 12:07, T3: 0:01
+
+=== Heidenhain ISO: 480 NC blocks, 469 motion blocks (G1 297, arcs 130, G0 42), unit word: mm
+    feed path 12006.57, nominal feed time 15.8202 min (15:49), arc sweep 14968.5 deg, F_eff 758.9
+    feed group   motions   path      time(min)  path%   time%    I_TC
+    F=500         130    3961.49      7.923   32.99   50.08    1.518
+    F=1000        271    7823.33      7.823   65.16   49.45    0.759
+    F=3000         26     221.75      0.074    1.85    0.47    0.253
+    tool times: T1: 3:41, T2: 12:07, T3: 0:01
+
+Arc agreement with the Fanuc program (centre offset / radius difference, micrometres):
+    Haas: max centre offset 0.00 um, max radius difference 0.12 um
+    Mazak: max centre offset 0.00 um, max radius difference 0.00 um
+    Sinumerik 840D: max centre offset 0.59 um, max radius difference 0.29 um
+    Heidenhain ISO: max centre offset 0.59 um, max radius difference 0.29 um

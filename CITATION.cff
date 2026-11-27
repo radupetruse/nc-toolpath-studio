@@ -1,0 +1,47 @@
+cff-version: 1.2.0
+message: "If you use NC Toolpath Studio or results obtained with it in published work, please cite it as below."
+title: "NC Toolpath Studio"
+version: "1.0 Beta"
+date-released: 2026-11-27
+license: MIT
+type: software
+abstract: >-
+  Browser-based viewer and analyser for postprocessed NC programs. It interprets
+  ISO/Fanuc-style, SINUMERIK 840D and Heidenhain programs into a common,
+  source-traceable segment representation, colours the toolpath by feed, spindle
+  speed and derived parameters, and reports nominal feed times, feed groups and a
+  time concentration index.
+keywords:
+  - NC program
+  - G-code
+  - postprocessor
+  - toolpath visualization
+  - CNC machining
+  - machining time
+authors:
+  - family-names: Petruse
+    given-names: Radu Emanuil
+    affiliation: "Lucian Blaga University of Sibiu, Faculty of Engineering"
+  - family-names: Brănescu
+    given-names: Andrei Horia
+    affiliation: "Lucian Blaga University of Sibiu, Faculty of Engineering"
+  - family-names: Precup
+    given-names: Ștefan Alexandru
+    affiliation: "Lucian Blaga University of Sibiu, Faculty of Engineering"
+repository-code: "https://github.com/GITHUB-USERNAME/nc-toolpath-studio"
+url: "https://GITHUB-USERNAME.github.io/nc-toolpath-studio/"
+# When the article is published, add it here so GitHub's "Cite this repository"
+# button points to the paper:
+# preferred-citation:
+#   type: article
+#   title: "NC Toolpath Studio: process-aware visualization and time-weighted analysis of multi-dialect NC programs - concept and CATIA V5 case study"
+#   authors:
+#     - family-names: Petruse
+#       given-names: Radu Emanuil
+#     - family-names: Brănescu
+#       given-names: Andrei Horia
+#     - family-names: Precup
+#       given-names: Ștefan Alexandru
+#   journal: "Acta Universitatis Cibiniensis - Technical Series"
+#   year: 2026
+#   doi: "10.2478/aucts-20XX-00XX"
