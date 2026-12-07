@@ -1,6 +1,6 @@
 # NC Toolpath Studio
 
-**Version 1.0 Beta** 
+**Version 1.1 Beta** 
 
 NC Toolpath Studio is a browser-based tool for reading postprocessed NC programs. It shows the toolpath coloured by feed rate, spindle speed and derived parameters, and reports where the nominal machining time is spent. It reads programs from several postprocessors and controllers into one common, source-traceable representation, so you can compare them side by side.
 
@@ -16,6 +16,7 @@ NC Toolpath Studio is a browser-based tool for reading postprocessed NC programs
   - a time concentration index that compares a group's share of feed time with its share of path length.
 - **Checks:** feed moves with the spindle stopped, unit-code and magnitude mismatches, inconsistent arc definitions, missing feeds.
 - **Editing:** scale, replace or limit F and S words in the whole program, in selected lines or for one tool. The program is reinterpreted immediately, and you can undo changes and export the result.
+- **Add milling job (new in 1.1):** estimates the machining time of a feature from its geometry, the tool and the cutting data, before any CAM programming: facing, closed and open pockets, profile contouring, grooves and slots, circular pockets, and hole patterns (drilling, peck, chip-breaking, tapping, reaming). The time is split into cutting, entry, finishing, air and rapid moves; the implied toolpath can be shown in the 3D viewer, and several features can be collected into a job with a total time. The toolpaths are idealised (straight links, no acceleration), so expect differences from CAM-generated programs. The G-code generated here is for visualisation only.
 
 The app is a single HTML file with no server and no installation. Your NC files are processed locally in the browser and are never uploaded.
 
@@ -61,7 +62,7 @@ python tools/nc_reference_interpreter.py examples/catia_v5_case_study
 
 NC Toolpath Studio is free to use, modify and share under the MIT License. **If you use it, or results obtained with it, in a publication, thesis, report or presentation, please cite it.** GitHub's *Cite this repository* button gives the reference in APA and BibTeX format.
 
-> Petruse, R.E. (2026). *NC Toolpath Studio* (Version 1.0 Beta) [Computer software]. Lucian Blaga University of Sibiu. https://github.com/radupetruse/nc-toolpath-studio
+> Petruse, R.E. (2026). *NC Toolpath Studio* (Version 1.1 Beta) [Computer software]. Lucian Blaga University of Sibiu. https://github.com/radupetruse/nc-toolpath-studio
 
 Article: *[to be added on publication]*
 
