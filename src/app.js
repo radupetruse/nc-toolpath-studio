@@ -774,4 +774,5 @@ load(SAMPLES.iso(), SAMPLE_NAMES.iso, 'auto');
 undoStack = []; $('eUndo').disabled = true;
 { const k = lines().findIndex(l => /X-10\. Y-3\./.test(l)); if (k >= 0) { selectLine(k, false); scrollToLine(k, true); renderEditor(); } }
 syncOp();
+window.APPX = { load, toast, fmtT, fmtN, esc, rapid: () => rapidRate };
 }
